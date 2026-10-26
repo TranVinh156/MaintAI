@@ -1,0 +1,368 @@
+{
+  "model_version": "maintai-ml-1f1a67ae",
+  "selected_model": "gradient_boosting",
+  "alert_threshold": 0.5550784786499102,
+  "watch_threshold": 0.3121362750858566,
+  "validation": {
+    "pr_auc_by_model": {
+      "logistic_regression": 0.4384368423976253,
+      "random_forest": 0.8623423214224174,
+      "gradient_boosting": 0.8738160467044317
+    },
+    "recall_at_alert": 0.8529411764705882,
+    "precision_at_alert": 0.58,
+    "threshold_sweep": [
+      {
+        "threshold": 0.02,
+        "recall": 1.0,
+        "precision": 0.071,
+        "fp_per_1000": 445.0
+      },
+      {
+        "threshold": 0.04,
+        "recall": 0.985,
+        "precision": 0.102,
+        "fp_per_1000": 294.0
+      },
+      {
+        "threshold": 0.06,
+        "recall": 0.985,
+        "precision": 0.115,
+        "fp_per_1000": 259.0
+      },
+      {
+        "threshold": 0.08,
+        "recall": 0.985,
+        "precision": 0.122,
+        "fp_per_1000": 242.0
+      },
+      {
+        "threshold": 0.1,
+        "recall": 0.985,
+        "precision": 0.131,
+        "fp_per_1000": 222.0
+      },
+      {
+        "threshold": 0.12,
+        "recall": 0.985,
+        "precision": 0.145,
+        "fp_per_1000": 197.5
+      },
+      {
+        "threshold": 0.14,
+        "recall": 0.985,
+        "precision": 0.158,
+        "fp_per_1000": 179.0
+      },
+      {
+        "threshold": 0.16,
+        "recall": 0.985,
+        "precision": 0.173,
+        "fp_per_1000": 160.5
+      },
+      {
+        "threshold": 0.18,
+        "recall": 0.985,
+        "precision": 0.191,
+        "fp_per_1000": 141.5
+      },
+      {
+        "threshold": 0.2,
+        "recall": 0.985,
+        "precision": 0.211,
+        "fp_per_1000": 125.5
+      },
+      {
+        "threshold": 0.22,
+        "recall": 0.985,
+        "precision": 0.232,
+        "fp_per_1000": 111.0
+      },
+      {
+        "threshold": 0.24,
+        "recall": 0.985,
+        "precision": 0.249,
+        "fp_per_1000": 101.0
+      },
+      {
+        "threshold": 0.26,
+        "recall": 0.971,
+        "precision": 0.268,
+        "fp_per_1000": 90.0
+      },
+      {
+        "threshold": 0.28,
+        "recall": 0.956,
+        "precision": 0.284,
+        "fp_per_1000": 82.0
+      },
+      {
+        "threshold": 0.3,
+        "recall": 0.956,
+        "precision": 0.304,
+        "fp_per_1000": 74.5
+      },
+      {
+        "threshold": 0.32,
+        "recall": 0.941,
+        "precision": 0.315,
+        "fp_per_1000": 69.5
+      },
+      {
+        "threshold": 0.34,
+        "recall": 0.941,
+        "precision": 0.335,
+        "fp_per_1000": 63.5
+      },
+      {
+        "threshold": 0.36,
+        "recall": 0.912,
+        "precision": 0.337,
+        "fp_per_1000": 61.0
+      },
+      {
+        "threshold": 0.38,
+        "recall": 0.912,
+        "precision": 0.35,
+        "fp_per_1000": 57.5
+      },
+      {
+        "threshold": 0.4,
+        "recall": 0.912,
+        "precision": 0.376,
+        "fp_per_1000": 51.5
+      },
+      {
+        "threshold": 0.42,
+        "recall": 0.912,
+        "precision": 0.397,
+        "fp_per_1000": 47.0
+      },
+      {
+        "threshold": 0.44,
+        "recall": 0.882,
+        "precision": 0.411,
+        "fp_per_1000": 43.0
+      },
+      {
+        "threshold": 0.46,
+        "recall": 0.882,
+        "precision": 0.448,
+        "fp_per_1000": 37.0
+      },
+      {
+        "threshold": 0.48,
+        "recall": 0.868,
+        "precision": 0.48,
+        "fp_per_1000": 32.0
+      },
+      {
+        "threshold": 0.5,
+        "recall": 0.868,
+        "precision": 0.509,
+        "fp_per_1000": 28.5
+      },
+      {
+        "threshold": 0.52,
+        "recall": 0.868,
+        "precision": 0.532,
+        "fp_per_1000": 26.0
+      },
+      {
+        "threshold": 0.54,
+        "recall": 0.868,
+        "precision": 0.551,
+        "fp_per_1000": 24.0
+      },
+      {
+        "threshold": 0.56,
+        "recall": 0.809,
+        "precision": 0.579,
+        "fp_per_1000": 20.0
+      },
+      {
+        "threshold": 0.58,
+        "recall": 0.794,
+        "precision": 0.635,
+        "fp_per_1000": 15.5
+      },
+      {
+        "threshold": 0.6,
+        "recall": 0.794,
+        "precision": 0.635,
+        "fp_per_1000": 15.5
+      }
+    ]
+  },
+  "test": {
+    "ml": {
+      "recall": 0.8676470588235294,
+      "precision": 0.5673076923076923,
+      "f1": 0.686046511627907,
+      "fnr": 0.1323529411764706,
+      "confusion": {
+        "tn": 1887,
+        "fp": 45,
+        "fn": 9,
+        "tp": 59
+      },
+      "n_records": 2000,
+      "n_failures": 68,
+      "alerts": 104,
+      "alert_rate": 0.052,
+      "false_alarm_per_1000": 22.5,
+      "false_alarm_per_shift": 324.0,
+      "pr_auc": 0.8915371629903054,
+      "roc_auc": 0.9624474789915967,
+      "brier": 0.028274668296103984,
+      "ece": 0.07296363542243722
+    },
+    "rule_baseline_full": {
+      "recall": 0.9558823529411765,
+      "precision": 0.3051643192488263,
+      "f1": 0.4626334519572954,
+      "fnr": 0.04411764705882353,
+      "confusion": {
+        "tn": 1784,
+        "fp": 148,
+        "fn": 3,
+        "tp": 65
+      },
+      "n_records": 2000,
+      "n_failures": 68,
+      "alerts": 213,
+      "alert_rate": 0.1065,
+      "false_alarm_per_1000": 74.0,
+      "false_alarm_per_shift": 1065.6
+    },
+    "rule_baseline_core": {
+      "recall": 0.8382352941176471,
+      "precision": 1.0,
+      "f1": 0.912,
+      "fnr": 0.16176470588235295,
+      "confusion": {
+        "tn": 1932,
+        "fp": 0,
+        "fn": 11,
+        "tp": 57
+      },
+      "n_records": 2000,
+      "n_failures": 68,
+      "alerts": 57,
+      "alert_rate": 0.0285,
+      "false_alarm_per_1000": 0.0,
+      "false_alarm_per_shift": 0.0
+    },
+    "slices_failure_mode_ml": {
+      "TWF": {
+        "n": 10,
+        "recall": 0.3
+      },
+      "HDF": {
+        "n": 29,
+        "recall": 1.0
+      },
+      "PWF": {
+        "n": 13,
+        "recall": 1.0
+      },
+      "OSF": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "RNF_or_unlabeled": {
+        "n": 2,
+        "recall": 0.0
+      },
+      "all_known_modes": {
+        "n": 66,
+        "recall": 0.8939393939393939
+      }
+    },
+    "slices_failure_mode_rule_full": {
+      "TWF": {
+        "n": 10,
+        "recall": 0.8
+      },
+      "HDF": {
+        "n": 29,
+        "recall": 1.0
+      },
+      "PWF": {
+        "n": 13,
+        "recall": 1.0
+      },
+      "OSF": {
+        "n": 16,
+        "recall": 1.0
+      },
+      "RNF_or_unlabeled": {
+        "n": 2,
+        "recall": 0.5
+      },
+      "all_known_modes": {
+        "n": 66,
+        "recall": 0.9696969696969697
+      }
+    },
+    "slices_type_ml": {
+      "L": {
+        "failures": 38,
+        "recall": 0.8947368421052632
+      },
+      "M": {
+        "failures": 25,
+        "recall": 0.84
+      },
+      "H": {
+        "failures": 5,
+        "recall": 0.8
+      }
+    }
+  },
+  "failure_type_extension": {
+    "per_mode": {
+      "TWF": {
+        "n": 10,
+        "recall": 0.11538461538461539,
+        "precision": 0.3,
+        "pr_auc": 0.028501644181245754
+      },
+      "HDF": {
+        "n": 29,
+        "recall": 0.9310344827586207,
+        "precision": 0.9310344827586207,
+        "pr_auc": 0.9894868703652888
+      },
+      "PWF": {
+        "n": 13,
+        "recall": 1.0,
+        "precision": 1.0,
+        "pr_auc": 1.0
+      },
+      "OSF": {
+        "n": 16,
+        "recall": 1.0,
+        "precision": 1.0,
+        "pr_auc": 1.0
+      }
+    },
+    "n_known_failures": 66,
+    "top1_accuracy": 0.985,
+    "top2_accuracy": 1.0,
+    "on_correct_alerts": {
+      "n": 59,
+      "top1_accuracy": 0.983,
+      "top2_accuracy": 1.0
+    }
+  },
+  "assumption_false_alarm_per_shift": {
+    "rows_per_shift": 14400,
+    "note": "1 ca = 8h x 30 may x 1 ban ghi/phut; bao gom dedup can khau hysteresis o tang canh bao"
+  },
+  "targets": {
+    "recall_failure": 0.85,
+    "precision_failure": 0.5,
+    "source": "CHỦ ĐỀ 3 - Failure detection"
+  }
+}

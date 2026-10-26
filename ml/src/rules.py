@@ -1,0 +1,64 @@
+"""Rule-based cảnh báo hỏng hóc — baseline bắt buộc phải so sánh.
+
+Quy tắc vật lý lấy từ mô tả quá trình sinh dữ liệu của UCI AI4I 2020
+(kiến thức về quy trình, KHÔNG đọc nhãn khi chạy):
+- HDF (tản nhiệt kém): Delta T < 8.6 K và tốc độ quay < 1380 rpm
+- PWF (lỗi công suất): Power < 3500 W hoặc > 9000 W
+- OSF (quá tải): Torque x Tool wear > 11.000 / 12.000 / 13.000 minNm (L/M/H)
+- TWF (mòn dao): Tool wear trong khoảng 200–240 min
+- RNF: ngẫu nhiên, KHÔNG dự đoán được (ngoài phạm vi theo W1 report)
+
+Đây là baseline "mạnh có chủ đích": AI4I là dữ liệu tổng hợp sinh từ đúng các
+quy tắc này, nên so sánh với rule baseline là bắt buộc để trả lời trung thực
+câu hỏi "ML có cần thiết không".
+"""
+import numpy as np
+import pandas as pd
+
+from . import config
+
+
+def rule_alert(df: pd.DataFrame) -> pd.DataFrame:
+    """Trả về DataFrame: alert (0/1), core (HDF|PWF|OSF), hdf, pwf, osf, twf.
+
+    df cần các cột gốc cho phép: Type, nhiệt độ, tốc độ, torque, tool wear.
+    Hai biến thể so sánh:
+    - core: chỉ 3 quy tắc vật lý chặt (HDF, PWF, OSF)
+    - alert: core + cửa sổ mòn dao TWF [200, 240] (bắt thêm TWF nhưng nhiễu)
+    """
+    delta_t = df["Process temperature [K]"] - df["Air temperature [K]"]
+    power = df["Torque [Nm]"] * df["Rotational speed [rpm]"] * 2 * np.pi / 60
+    strain = df["Torque [Nm]"] * df["Tool wear [min]"]
+    osf_limit = df["Type"].map(config.RULES["OSF_minNm"])
+
+    hdf = (delta_t < config.RULES["HDF_delta_T_K"]) & (
+        df["Rotational speed [rpm]"] < config.RULES["HDF_speed_rpm"]
+    )
+    lo, hi = config.RULES["PWF_power_W"]
+    pwf = (power < lo) | (power > hi)
+    osf = strain > osf_limit
+    wear_lo, wear_hi = config.RULES["TWF_wear_min"]
+    twf = df["Tool wear [min]"].between(wear_lo, wear_hi)
+    core = hdf | pwf | osf
+
+    return pd.DataFrame(
+        {
+            "core": core.astype(int),
+            "hdf": hdf.astype(int),
+            "pwf": pwf.astype(int),
+            "osf": osf.astype(int),
+            "twf": twf.astype(int),
+            "alert": (core | twf).astype(int),
+        },
+        index=df.index,
+    )
+
+
+def rule_modes(df: pd.DataFrame) -> pd.DataFrame:
+    """Cờ từng loại lỗi cho rule baseline (so sánh chẩn đoán với extension ML)."""
+    r = rule_alert(df)
+    return r[["twf", "hdf", "pwf", "osf"]]
+
+
+def expected_alert_rate_on(df: pd.DataFrame) -> float:
+    return float(rule_alert(df)["alert"].mean())

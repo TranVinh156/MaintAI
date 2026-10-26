@@ -1,0 +1,78 @@
+{
+  "model_version": "maintai-ml-1f1a67ae",
+  "created_at": "2026-10-26T22:33:03",
+  "task": "binary machine failure classification (AI4I 2020)",
+  "selected_model": "gradient_boosting",
+  "candidate_val_pr_auc": {
+    "logistic_regression": 0.4384368423976253,
+    "random_forest": 0.8623423214224174,
+    "gradient_boosting": 0.8738160467044317
+  },
+  "features": [
+    "Type_L",
+    "Type_M",
+    "Type_H",
+    "Air temperature [K]",
+    "Process temperature [K]",
+    "Rotational speed [rpm]",
+    "Torque [Nm]",
+    "Tool wear [min]",
+    "Power [W]",
+    "TempDiff [K]",
+    "Strain [minNm]",
+    "StrainRatio"
+  ],
+  "forbidden_columns_excluded": [
+    "UDI",
+    "Product ID",
+    "Machine failure",
+    "TWF",
+    "HDF",
+    "PWF",
+    "OSF",
+    "RNF"
+  ],
+  "split_protocol": {
+    "train": 0.6,
+    "val": 0.2,
+    "test": 0.2,
+    "stratify": "Machine failure",
+    "seed": 42
+  },
+  "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (hgb)",
+  "thresholds": {
+    "alert": 0.5550784786499102,
+    "val_precision_at_alert": 0.58,
+    "val_recall_at_alert": 0.8529411764705882,
+    "watch": 0.3121362750858566,
+    "policy": {
+      "INSPECT": "p >= alert",
+      "WATCH": "watch <= p < alert",
+      "NORMAL": "p < watch"
+    }
+  },
+  "validation_stats": {
+    "n_total": 10000,
+    "n_failure": 339,
+    "failure_rate": 0.0339,
+    "n_train": 6000,
+    "n_val": 2000,
+    "n_test": 2000,
+    "failures_train": 203,
+    "failures_val": 68,
+    "failures_test": 68,
+    "seed": 42
+  },
+  "validation_metrics": {
+    "pr_auc": 0.8738160467044317,
+    "recall_at_alert": 0.8529411764705882,
+    "precision_at_alert": 0.58
+  },
+  "sklearn_version": "1.6.1",
+  "failure_type_models": {
+    "TWF": "gradient_boosting",
+    "HDF": "gradient_boosting",
+    "PWF": "gradient_boosting",
+    "OSF": "gradient_boosting"
+  }
+}

@@ -1,0 +1,101 @@
+"""Nạp, kiểm tra chất lượng và chia dữ liệu AI4I theo protocol chung."""
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+
+from . import config
+
+
+@dataclass
+class Split:
+    train: pd.DataFrame
+    val: pd.DataFrame
+    test: pd.DataFrame
+
+
+def load_raw(path=config.DATA_PATH) -> pd.DataFrame:
+    df = pd.read_csv(path)
+    if df.duplicated(subset=["UDI"]).any():
+        raise ValueError("UDI trùng lặp — dữ liệu không hợp lệ")
+    return df
+
+
+def validate_record(record: dict) -> list[str]:
+    """Kiểm tra 1 bản ghi đầu vào cho inference. Trả về danh sách lỗi (rỗng = hợp lệ)."""
+    errors = []
+    for col, (lo, hi) in config.VALID_RANGES.items():
+        v = record.get(col)
+        if v is None or (isinstance(v, float) and np.isnan(v)):
+            errors.append(f"thiếu/giá trị null: {col}")
+        elif not (lo <= v <= hi):
+            errors.append(f"ngoài khoảng hợp lệ [{lo}, {hi}]: {col}={v}")
+    t = record.get("Type")
+    if t not in config.VALID_TYPES:
+        errors.append(f"Type không hợp lệ: {t}")
+    return errors
+
+
+def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Đặc trưng đầu vào CHỈ từ 6 cột cho phép + các đặc trưng vật lý suy ra.
+
+    Không dùng UDI, Product ID, Machine failure, TWF/HDF/PWF/OSF/RNF.
+    """
+    out = df.copy()
+    out["Type"] = out["Type"].astype(str)
+    out["Type_L"] = (out["Type"] == "L").astype(int)
+    out["Type_M"] = (out["Type"] == "M").astype(int)
+    out["Type_H"] = (out["Type"] == "H").astype(int)
+
+    # Công suất tính toán (W) = Torque [Nm] * omega [rad/s]
+    out["Power [W]"] = out["Torque [Nm]"] * out["Rotational speed [rpm]"] * 2 * np.pi / 60
+    # Chênh lệch nhiệt độ: tín hiệu tản nhiệt
+    out["TempDiff [K]"] = out["Process temperature [K]"] - out["Air temperature [K]"]
+    # Biến dạng (strain proxy): tích torque × mòn dao
+    out["Strain [minNm]"] = out["Torque [Nm]"] * out["Tool wear [min]"]
+    # Biến dạng chuẩn hóa theo giới hạn vật liệu của từng loại máy (L/M/H) —
+    # giới hạn lấy từ thông số kỹ thuật công bố của dataset (kiến thức miền)
+    out["StrainRatio"] = out["Strain [minNm]"] / out["Type"].map(config.RULES["OSF_minNm"])
+
+    features = [
+        "Type_L", "Type_M", "Type_H",
+        "Air temperature [K]", "Process temperature [K]",
+        "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]",
+        "Power [W]", "TempDiff [K]", "Strain [minNm]", "StrainRatio",
+    ]
+    return out[features]
+
+
+def make_splits(df: pd.DataFrame, seed: int = config.RANDOM_STATE) -> Split:
+    """Chia stratified theo Machine failure: 60/20/20, seed cố định (protocol chung)."""
+    y = df[config.TARGET]
+    rest, test = train_test_split(
+        df, test_size=config.SPLIT["test"], stratify=y, random_state=seed
+    )
+    train, val = train_test_split(
+        rest,
+        test_size=config.SPLIT["val"] / (config.SPLIT["train"] + config.SPLIT["val"]),
+        stratify=rest[config.TARGET],
+        random_state=seed,
+    )
+    return Split(train=train.reset_index(drop=True), val=val.reset_index(drop=True), test=test.reset_index(drop=True))
+
+
+def load_split(seed: int = config.RANDOM_STATE) -> tuple[Split, dict]:
+    """Nạp dữ liệu, chia, và trả về kèm thống kê kiểm soát."""
+    raw = load_raw()
+    splits = make_splits(raw, seed)
+    stats = {
+        "n_total": len(raw),
+        "n_failure": int(raw[config.TARGET].sum()),
+        "failure_rate": float(raw[config.TARGET].mean()),
+        "n_train": len(splits.train),
+        "n_val": len(splits.val),
+        "n_test": len(splits.test),
+        "failures_train": int(splits.train[config.TARGET].sum()),
+        "failures_val": int(splits.val[config.TARGET].sum()),
+        "failures_test": int(splits.test[config.TARGET].sum()),
+        "seed": seed,
+    }
+    return splits, stats

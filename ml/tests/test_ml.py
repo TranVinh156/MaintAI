@@ -1,0 +1,171 @@
+"""Kiểm thử thành phần ML MaintAI.
+
+Chạy: pytest tests/ -v  (từ thư mục maintai_ml/)
+"""
+import json
+
+import pandas as pd
+import pytest
+
+from src import config, rules
+from src.data import engineer_features, load_raw, load_split, validate_record
+from src.predict import predict
+from src.train import run as train_run
+
+
+VALID_RECORD = {
+    "Type": "L",
+    "Air temperature [K]": 298.1,
+    "Process temperature [K]": 308.6,
+    "Rotational speed [rpm]": 1551,
+    "Torque [Nm]": 42.8,
+    "Tool wear [min]": 0,
+}
+
+
+class TestLeakage:
+    def test_features_exclude_forbidden_columns(self):
+        raw = load_raw()
+        feats = engineer_features(raw)
+        for col in config.FORBIDDEN_FEATURES:
+            assert col not in feats.columns, f"Cột cấm '{col}' xuất hiện trong features"
+        # 6 đặc trưng gốc cho phép phải được dùng
+        assert len(feats.columns) >= 6
+
+    def test_feature_names_stable(self):
+        raw = load_raw()
+        feats = engineer_features(raw)
+        assert list(feats.columns) == [
+            "Type_L", "Type_M", "Type_H",
+            "Air temperature [K]", "Process temperature [K]",
+            "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]",
+            "Power [W]", "TempDiff [K]", "Strain [minNm]", "StrainRatio",
+        ]
+
+    def test_splits_disjoint_and_stratified(self):
+        splits, stats = load_split()
+        # không giao nhau giữa train/val/test (kiểm tra qua UDI)
+        sets = [set(s["UDI"]) for s in (splits.train, splits.val, splits.test)]
+        assert not (sets[0] & sets[1]) and not (sets[0] & sets[2]) and not (sets[1] & sets[2])
+        assert len(splits.train) == 6000 and len(splits.val) == 2000 and len(splits.test) == 2000
+        assert stats["failures_test"] == 68
+
+
+class TestRuleBaseline:
+    def test_hdf_rule(self):
+        df = pd.DataFrame([{
+            "Type": "L",
+            "Air temperature [K]": 299.0,
+            "Process temperature [K]": 306.0,   # DeltaT = 7.0 < 8.6
+            "Rotational speed [rpm]": 1300,      # < 1380
+            "Torque [Nm]": 50.0,
+            "Tool wear [min]": 0,
+        }])
+        r = rules.rule_alert(df)
+        assert r["hdf"].iloc[0] == 1 and r["alert"].iloc[0] == 1
+
+    def test_pwf_rule_low_power(self):
+        df = pd.DataFrame([{
+            "Type": "L",
+            "Air temperature [K]": 298.1,
+            "Process temperature [K]": 308.6,
+            "Rotational speed [rpm]": 1100,
+            "Torque [Nm]": 15.0,                 # power ~ 1728 W < 3500
+            "Tool wear [min]": 0,
+        }])
+        r = rules.rule_alert(df)
+        assert r["pwf"].iloc[0] == 1 and r["alert"].iloc[0] == 1
+
+    def test_osf_rule_by_type(self):
+        base = {
+            "Air temperature [K]": 298.1,
+            "Process temperature [K]": 308.6,
+            "Rotational speed [rpm]": 1500,
+            "Torque [Nm]": 55.0,
+            "Tool wear [min]": 220,              # strain = 12.100
+        }
+        # L: giới hạn 11.000 -> vượt ; H: giới hạn 13.000 -> không vượt
+        df = pd.DataFrame([{**base, "Type": "L"}, {**base, "Type": "H"}])
+        r = rules.rule_alert(df)
+        assert r["osf"].iloc[0] == 1 and r["osf"].iloc[1] == 0
+
+    def test_normal_row_no_alert(self):
+        df = pd.DataFrame([VALID_RECORD])
+        r = rules.rule_alert(df)
+        assert r["alert"].iloc[0] == 0
+
+
+class TestPredictAPI:
+    def test_output_contract(self):
+        out = predict(VALID_RECORD)
+        assert out["status"] == "OK"
+        assert out["prediction"] in (0, 1)
+        assert 0.0 <= out["risk_score"] <= 1.0
+        assert out["alert_level"] in ("NORMAL", "WATCH", "INSPECT")
+        assert out["model_version"].startswith("maintai-ml-")
+        assert set(out["failure_type_scores"]) == set(config.FAILURE_MODES)
+
+    def test_invalid_data_never_normal(self):
+        # thiếu trường
+        out = predict({"Type": "L", "Torque [Nm]": 10.0})
+        assert out["status"] == "UNRELIABLE" and out["prediction"] is None
+        assert out["alert_level"] == "UNRELIABLE"
+        # giá trị ngoài khoảng
+        out = predict({**VALID_RECORD, "Torque [Nm]": 500.0})
+        assert out["status"] == "UNRELIABLE"
+        # null
+        out = predict({**VALID_RECORD, "Tool wear [min]": None})
+        assert out["status"] == "UNRELIABLE"
+        # Type sai
+        out = predict({**VALID_RECORD, "Type": "X"})
+        assert out["status"] == "UNRELIABLE"
+
+    def test_matches_known_row(self):
+        # dòng đầu của CSV: không hỏng
+        out = predict(VALID_RECORD)
+        assert out["prediction"] == 0
+
+
+class TestReproducibility:
+    def test_same_seed_same_model_version_and_predictions(self, tmp_path):
+        card = json.loads((config.MODELS_DIR / "model_card.json").read_text())
+
+        out_dir = tmp_path / "models"
+        card2 = train_run(output_dir=out_dir)
+
+        # cùng seed -> cùng phiên bản (hash dữ liệu + feature + tham số + ngưỡng)
+        assert card2["model_version"] == card["model_version"]
+        assert card2["selected_model"] == card["selected_model"]
+        assert card2["thresholds"]["alert"] == pytest.approx(card["thresholds"]["alert"])
+        assert card2["validation_metrics"]["pr_auc"] == pytest.approx(
+            card["validation_metrics"]["pr_auc"]
+        )
+
+        # cùng xác suất dự đoán trên validation
+        from src.data import engineer_features
+        from src.predict import _load
+        splits, _ = load_split()
+        X_val = engineer_features(splits.val)
+        _, m1, _ = _load(None)
+        import joblib
+        m2 = joblib.load(out_dir / "binary_model.joblib")
+        p1 = m1.predict_proba(X_val)[:, 1]
+        p2 = m2.predict_proba(X_val)[:, 1]
+        assert (p1 == p2).all()
+
+
+class TestDataQuality:
+    def test_validate_record_flags(self):
+        assert validate_record(VALID_RECORD) == []
+        errors = validate_record({"Type": "L"})
+        assert len(errors) == 5  # thiếu 5 trường số
+
+    def test_known_noise_rows(self):
+        """18 dòng có cờ loại lỗi nhưng Machine failure=0, 9 dòng failure không có loại
+        — nhiễu đã biết của dataset, phải tồn tại để báo cáo trung thực."""
+        raw = load_raw()
+        modes = ["TWF", "HDF", "PWF", "OSF", "RNF"]
+        flag_no_failure = int(((raw[modes].sum(axis=1) > 0) & (raw[config.TARGET] == 0)).sum())
+        failure_no_flag = int(((raw[modes].sum(axis=1) == 0) & (raw[config.TARGET] == 1)).sum())
+        assert flag_no_failure >= 15
+        assert failure_no_flag >= 5
