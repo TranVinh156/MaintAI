@@ -119,6 +119,10 @@ class TestPredictAPI:
         # Type sai
         out = predict({**VALID_RECORD, "Type": "X"})
         assert out["status"] == "UNRELIABLE"
+        # sai kiểu dữ liệu: phải trả UNRELIABLE, không được ném lỗi
+        for bad in ("298.1", True, [1.0], float("inf")):
+            out = predict({**VALID_RECORD, "Air temperature [K]": bad})
+            assert out["status"] == "UNRELIABLE" and out["prediction"] is None
 
     def test_matches_known_row(self):
         # dòng đầu của CSV: không hỏng
@@ -128,7 +132,7 @@ class TestPredictAPI:
 
 class TestReproducibility:
     def test_same_seed_same_model_version_and_predictions(self, tmp_path):
-        card = json.loads((config.MODELS_DIR / "model_card.json").read_text())
+        card = json.loads((config.MODELS_DIR / "model_card.json").read_text(encoding="utf-8"))
 
         out_dir = tmp_path / "models"
         card2 = train_run(output_dir=out_dir)
@@ -141,7 +145,8 @@ class TestReproducibility:
             card["validation_metrics"]["pr_auc"]
         )
 
-        # cùng xác suất dự đoán trên validation
+        # xác suất dự đoán trên validation gần như trùng và KHÔNG đổi quyết định cảnh báo.
+        # Không so từng bit: train trên máy/phiên bản numpy khác lệch ở mức ~1e-3.
         from src.data import engineer_features
         from src.predict import _load
         splits, _ = load_split()
@@ -151,7 +156,9 @@ class TestReproducibility:
         m2 = joblib.load(out_dir / "binary_model.joblib")
         p1 = m1.predict_proba(X_val)[:, 1]
         p2 = m2.predict_proba(X_val)[:, 1]
-        assert (p1 == p2).all()
+        assert p1 == pytest.approx(p2, abs=1e-2)
+        t_alert = card["thresholds"]["alert"]
+        assert ((p1 >= t_alert) == (p2 >= t_alert)).all()
 
 
 class TestDataQuality:
@@ -159,6 +166,14 @@ class TestDataQuality:
         assert validate_record(VALID_RECORD) == []
         errors = validate_record({"Type": "L"})
         assert len(errors) == 5  # thiếu 5 trường số
+
+    def test_all_dataset_rows_pass_validation(self):
+        """Mọi bản ghi AI4I là dữ liệu cảm biến hợp lệ: khoảng VALID_RANGES không được
+        đánh UNRELIABLE cho bản ghi nào (trước đây 109 dòng Air > 304 K bị chặn)."""
+        raw = load_raw()
+        cols = ["Type"] + list(config.VALID_RANGES)
+        invalid = [r for r in raw[cols].to_dict("records") if validate_record(r)]
+        assert invalid == []
 
     def test_known_noise_rows(self):
         """18 dòng có cờ loại lỗi nhưng Machine failure=0, 9 dòng failure không có loại

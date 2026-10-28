@@ -61,7 +61,7 @@ Ba mô hình, cùng feature set, cùng protocol; mất cân bằng xử lý bằ
 
 ## 6. Chọn ngưỡng trên validation (SPEC-01)
 
-Quy tắc: **ngưỡng cao nhất** trên validation vẫn đạt **recall ≥ 0.85** (dự phòng chênh lệch val/test so với mục tiêu test 0.80 theo REQ-01) → tối đa hóa precision dưới ràng buộc recall.
+Quy tắc: **ngưỡng cao nhất** trên validation vẫn đạt **recall ≥ 0.85**, bằng đúng mục tiêu Recall ≥ 0.85 trên test của CHỦ ĐỀ 3 → tối đa hóa precision dưới ràng buộc recall.
 
 - **Ngưỡng alert (INSPECT): 0.5551** — val recall 0.853, val precision 0.580. Ngưỡng **lưu cùng phiên bản mô hình** trong `models/model_card.json`.
 - **Ngưỡng watch (cảnh báo sớm, mức WATCH): 0.3121** — val recall ≥ 0.95, phục vụ phân mức `NORMAL / WATCH / INSPECT` của SPEC-03.
@@ -163,12 +163,12 @@ maintai_ml/
 │   ├── train.py      # huấn luyện, chọn mô hình + ngưỡng, lưu artifact + model card
 │   ├── evaluate.py   # đánh giá test + slice + figure + evaluation.json
 │   └── predict.py    # API suy luận fail-safe
-├── tests/test_ml.py  # 13 test: leakage, protocol, rule, API, tái lập, nhiễu dữ liệu
+├── tests/test_ml.py  # 14 test: leakage, protocol, rule, API, tái lập, nhiễu dữ liệu
 ├── models/           # binary_model.joblib, failure_type_models.joblib, model_card.json
 └── reports/          # evaluation.json + 3 hình
 ```
 
-Tái lập: `pip install -r requirements.txt && python3 -m src.train && python3 -m src.evaluate` — chạy lại cho **đúng từng bit** predictions và cùng `model_version` (hash của dữ liệu + features + tham số + seed + ngưỡng; test `TestReproducibility` xác nhận).
+Tái lập: `pip install -r requirements.txt && python3 -m src.train && python3 -m src.evaluate` — chạy lại cho cùng `model_version` (hash của dữ liệu + features + tham số + seed + ngưỡng), cùng ngưỡng và **cùng mọi quyết định cảnh báo**; xác suất có thể lệch rất nhỏ (~1e-3) khi train trên máy hoặc phiên bản numpy khác (test `TestReproducibility` xác nhận).
 
 `model_card.json` ghi đầy đủ: phiên bản, thời điểm tạo, mô hình được chọn + điểm val của 3 ứng viên, features, protocol chia, cách xử lý mất cân bằng, ngưỡng + chính sách phân mức, phiên bản sklearn — đáp ứng traceability (FR-09).
 

@@ -39,7 +39,7 @@
     "stratify": "Machine failure",
     "seed": 42
   },
-  "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (hgb)",
+  "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (gb)",
   "thresholds": {
     "alert": 0.5550784786499102,
     "val_precision_at_alert": 0.58,

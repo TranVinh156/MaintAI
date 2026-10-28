@@ -26,7 +26,7 @@ from .data import engineer_features, validate_record
 @lru_cache(maxsize=8)
 def _load(models_dir: str):
     d = config.MODELS_DIR if models_dir is None else __import__("pathlib").Path(models_dir)
-    card = json.loads((d / "model_card.json").read_text())
+    card = json.loads((d / "model_card.json").read_text(encoding="utf-8"))
     binary = joblib.load(d / "binary_model.joblib")
     mode_models = joblib.load(d / "failure_type_models.joblib")
     return card, binary, mode_models
@@ -77,6 +77,8 @@ def predict(record: dict, models_dir=None) -> dict:
 
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
     example_normal = {
         "Type": "L",
         "Air temperature [K]": 298.1,
