@@ -219,9 +219,10 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
     reports_dir.mkdir(parents=True, exist_ok=True)
     splits, stats = load_split()
     card = json.loads((models_dir / "model_card.json").read_text())
+    policy = json.loads((models_dir / "policy.json").read_text())
     model = joblib.load(models_dir / "binary_model.joblib")
     mode_models = joblib.load(models_dir / "failure_type_models.joblib")
-    t_alert = card["thresholds"]["alert"]
+    t_alert = policy["thresholds"]["alert"]
 
     test, val = splits.test, splits.val
     X_test = engineer_features(test)
@@ -265,9 +266,10 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
 
     result = {
         "model_version": card["model_version"],
+        "policy_version": policy["policy_version"],
         "selected_model": card["selected_model"],
         "alert_threshold": t_alert,
-        "watch_threshold": card["thresholds"]["watch"],
+        "watch_threshold": policy["thresholds"]["watch"],
         "validation": {
             "pr_auc_by_model": card["candidate_val_pr_auc"],
             "recall_at_alert": card["validation_metrics"]["recall_at_alert"],

@@ -23,6 +23,7 @@ from sklearn.preprocessing import StandardScaler
 
 from . import config
 from .data import engineer_features, load_split
+from .policy import build_policy
 
 MODELS = {
     "logistic_regression": lambda: Pipeline([
@@ -126,7 +127,12 @@ def train_failure_types(train_df, model_name):
     return mode_models
 
 
-def _version_hash(data_path, features, model_name, params, threshold):
+def _version_hash(data_path, features, model_name, params):
+    """Hash phiên bản MÔ HÌNH — không chứa ngưỡng.
+
+    Ngưỡng thuộc policy (src/policy.py) có phiên bản riêng: thay ngưỡng là
+    thay policy, không phải thay model.
+    """
     h = hashlib.sha256()
     h.update(data_path.read_bytes())
     payload = json.dumps(
@@ -135,7 +141,6 @@ def _version_hash(data_path, features, model_name, params, threshold):
             "model": model_name,
             "params": params,
             "seed": config.RANDOM_STATE,
-            "alert_threshold": round(threshold, 10),
         },
         sort_keys=True,
     )
@@ -165,7 +170,7 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
         k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v))
         for k, v in params.items()
     }
-    version = f"maintai-ml-{_version_hash(config.DATA_PATH, features, best_name, serializable_params, t['alert'])}"
+    version = f"maintai-ml-{_version_hash(config.DATA_PATH, features, best_name, serializable_params)}"
 
     model_card = {
         "model_version": version,
@@ -180,12 +185,9 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
             "stratify": config.TARGET,
             "seed": seed,
         },
-        "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (hgb)",
-        "thresholds": {**t, "policy": {
-            "INSPECT": "p >= alert",
-            "WATCH": "watch <= p < alert",
-            "NORMAL": "p < watch",
-        }},
+        "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (gb)",
+        # Ngưỡng KHÔNG nằm trong model card — xem policy.json (policy_version riêng)
+        "policy_file": "policy.json",
         "validation_stats": stats,
         "validation_metrics": {
             "pr_auc": val_ap[best_name],
@@ -198,16 +200,28 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
         },
     }
 
+    policy = build_policy(
+        thresholds={"alert": t["alert"], "watch": t["watch"]},
+        model_version=version,
+        validation_metrics={
+            "val_recall_at_alert": t["val_recall_at_alert"],
+            "val_precision_at_alert": t["val_precision_at_alert"],
+        },
+    )
+
     joblib.dump(best_model, output_dir / "binary_model.joblib")
     joblib.dump(mode_models, output_dir / "failure_type_models.joblib")
     with open(output_dir / "model_card.json", "w") as f:
         json.dump(model_card, f, indent=2, ensure_ascii=False, default=str)
+    with open(output_dir / "policy.json", "w") as f:
+        json.dump(policy, f, indent=2, ensure_ascii=False, default=str)
 
     print(f"Đã chọn mô hình: {best_name}")
     print("Val PR-AUC:", json.dumps(val_ap, indent=2))
     print(f"Ngưỡng alert={t['alert']:.4f} | watch={t['watch']:.4f}")
     print(f"Val @ alert: recall={t['val_recall_at_alert']:.3f}, precision={t['val_precision_at_alert']:.3f}")
     print(f"Phiên bản mô hình: {version}")
+    print(f"Phiên bản policy:  {policy['policy_version']}")
     return model_card
 
 

@@ -1,5 +1,6 @@
 {
-  "model_version": "maintai-ml-1f1a67ae",
+  "model_version": "maintai-ml-b0f0d488",
+  "policy_version": "maintai-policy-2133c0cc",
   "selected_model": "gradient_boosting",
   "alert_threshold": 0.5550784786499102,
   "watch_threshold": 0.3121362750858566,

@@ -9,7 +9,8 @@ import pytest
 
 from src import config, rules
 from src.data import engineer_features, load_raw, load_split, validate_record
-from src.predict import predict
+from src.policy import apply_policy, load_policy, policy_version_from
+from src.predict import predict, predict_and_decide
 from src.train import run as train_run
 
 
@@ -101,15 +102,16 @@ class TestPredictAPI:
         assert out["status"] == "OK"
         assert out["prediction"] in (0, 1)
         assert 0.0 <= out["risk_score"] <= 1.0
-        assert out["alert_level"] in ("NORMAL", "WATCH", "INSPECT")
         assert out["model_version"].startswith("maintai-ml-")
         assert set(out["failure_type_scores"]) == set(config.FAILURE_MODES)
+        # model layer KHÔNG chứa quyết định cảnh báo — ngưỡng thuộc policy
+        assert "alert_level" not in out
+        assert "thresholds" not in out
 
     def test_invalid_data_never_normal(self):
         # thiếu trường
         out = predict({"Type": "L", "Torque [Nm]": 10.0})
         assert out["status"] == "UNRELIABLE" and out["prediction"] is None
-        assert out["alert_level"] == "UNRELIABLE"
         # giá trị ngoài khoảng
         out = predict({**VALID_RECORD, "Torque [Nm]": 500.0})
         assert out["status"] == "UNRELIABLE"
@@ -119,6 +121,9 @@ class TestPredictAPI:
         # Type sai
         out = predict({**VALID_RECORD, "Type": "X"})
         assert out["status"] == "UNRELIABLE"
+        # qua policy: dữ liệu lỗi -> UNRELIABLE, không bao giờ Normal
+        decided = predict_and_decide({**VALID_RECORD, "Torque [Nm]": 500.0})
+        assert decided["alert_level"] == "UNRELIABLE"
 
     def test_matches_known_row(self):
         # dòng đầu của CSV: không hỏng
@@ -126,17 +131,50 @@ class TestPredictAPI:
         assert out["prediction"] == 0
 
 
+class TestPolicy:
+    """Ngưỡng thuộc policy, tách rời model (feedback: đổi ngưỡng không được đổi model)."""
+
+    def test_apply_levels(self):
+        policy = load_policy()
+        t_alert = policy["thresholds"]["alert"]
+        t_watch = policy["thresholds"]["watch"]
+        assert apply_policy(t_alert + 0.01, policy)["alert_level"] == "INSPECT"
+        assert apply_policy((t_alert + t_watch) / 2, policy)["alert_level"] == "WATCH"
+        assert apply_policy(t_watch / 2, policy)["alert_level"] == "NORMAL"
+        # ranh giới: đúng bằng ngưỡng -> INSPECT / WATCH
+        assert apply_policy(t_alert, policy)["alert_level"] == "INSPECT"
+        assert apply_policy(t_watch, policy)["alert_level"] == "WATCH"
+        # score lỗi -> UNRELIABLE
+        assert apply_policy(None, policy)["alert_level"] == "UNRELIABLE"
+
+    def test_threshold_change_is_policy_change_not_model_change(self):
+        policy = load_policy()
+        v0 = policy["policy_version"]
+        tweaked = {**policy, "thresholds": {**policy["thresholds"], "alert": policy["thresholds"]["alert"] + 0.01}}
+        v1 = policy_version_from(tweaked["thresholds"])
+        assert v1 != v0, "Đổi ngưỡng phải đổi policy_version"
+
+    def test_model_card_has_no_thresholds(self):
+        card = __import__("json").loads((config.MODELS_DIR / "model_card.json").read_text())
+        assert "thresholds" not in card, "Ngưỡng phải nằm duy nhất trong policy.json"
+        policy = load_policy()
+        assert policy["derived_from"]["model_version"] == card["model_version"]
+
+
 class TestReproducibility:
     def test_same_seed_same_model_version_and_predictions(self, tmp_path):
         card = json.loads((config.MODELS_DIR / "model_card.json").read_text())
+        policy = load_policy()
 
         out_dir = tmp_path / "models"
         card2 = train_run(output_dir=out_dir)
+        policy2 = json.loads((out_dir / "policy.json").read_text())
 
-        # cùng seed -> cùng phiên bản (hash dữ liệu + feature + tham số + ngưỡng)
+        # cùng seed -> cùng phiên bản model (hash dữ liệu + feature + tham số, không có ngưỡng)
         assert card2["model_version"] == card["model_version"]
+        assert policy2["policy_version"] == policy["policy_version"]
         assert card2["selected_model"] == card["selected_model"]
-        assert card2["thresholds"]["alert"] == pytest.approx(card["thresholds"]["alert"])
+        assert policy2["thresholds"]["alert"] == pytest.approx(policy["thresholds"]["alert"])
         assert card2["validation_metrics"]["pr_auc"] == pytest.approx(
             card["validation_metrics"]["pr_auc"]
         )

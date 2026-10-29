@@ -1,7 +1,7 @@
 # MaintAI — Báo cáo thành phần ML (Binary Machine Failure Classification)
 
 > Phạm vi: yêu cầu **Non-generative ML bắt buộc** theo `MaintAI-ML.md` và protocol chung `CHỦ ĐỀ 3` — binary classification trên AI4I 2020, kèm extension dự đoán loại hỏng hóc.
-> Phiên bản mô hình hiện hành: **`maintai-ml-1f1a67ae`** (Gradient Boosting, ngưỡng alert 0.5551 / watch 0.3121).
+> Phiên bản hiện hành: model **`maintai-ml-b0f0d488`** (Gradient Boosting) · policy **`maintai-policy-2133c0cc`** (ngưỡng alert 0.5551 / watch 0.3121). Model và policy **versioning tách rời** — xem mục 10.
 
 ---
 
@@ -63,7 +63,7 @@ Ba mô hình, cùng feature set, cùng protocol; mất cân bằng xử lý bằ
 
 Quy tắc: **ngưỡng cao nhất** trên validation vẫn đạt **recall ≥ 0.85** (dự phòng chênh lệch val/test so với mục tiêu test 0.80 theo REQ-01) → tối đa hóa precision dưới ràng buộc recall.
 
-- **Ngưỡng alert (INSPECT): 0.5551** — val recall 0.853, val precision 0.580. Ngưỡng **lưu cùng phiên bản mô hình** trong `models/model_card.json`.
+- **Ngưỡng alert (INSPECT): 0.5551** — val recall 0.853, val precision 0.580. Ngưỡng **lưu trong `models/policy.json` với `policy_version` riêng**, tách rời `model_version` (lý do ở mục 10).
 - **Ngưỡng watch (cảnh báo sớm, mức WATCH): 0.3121** — val recall ≥ 0.95, phục vụ phân mức `NORMAL / WATCH / INSPECT` của SPEC-03.
 - Đường sweep ngưỡng: `reports/threshold_sweep.png`; dữ liệu đầy đủ trong `reports/evaluation.json`.
 
@@ -133,24 +133,37 @@ Khuyến nghị kiến trúc (khớp REQ-01/SPEC-02): ML làm cảnh báo chính
 - **Top-2 loại lỗi đúng trên các cảnh báo đúng (REQ-01): 100%** (59/59 cảnh báo đúng có loại lỗi đã biết); top-1: 98.3%.
 - TWF gần như không dự đoán được từ một dòng dữ liệu cắt ngang (PR-AUC 0.03) — tính ngẫu nhiên trong quá trình sinh. Chức năng chẩn đoán vì vậy **không thay thế binary classification** (đúng ràng buộc của đề bài) và kết quả TWF phải hiển thị kèm nhãn "độ tin cậy thấp" ở tầng giao diện.
 
-## 10. API suy luận & fail-safe
+## 10. API suy luận & fail-safe — model và policy tách rời
 
-`src/predict.py` — output contract đúng CHỦ ĐỀ 3 (FR-02):
+**Nguyên tắc thiết kế:** mô hình chỉ trả **risk score**, việc so ngưỡng thuộc tầng policy của server.
+
+- `src/predict.py::predict()` — tầng model: trả `risk_score`, nhãn nội tại `prediction` (@0.5, chỉ đổi khi tái huấn luyện) và `model_version`. **Không chứa ngưỡng.**
+- `src/policy.py::apply_policy()` — tầng policy: server so `risk_score` với ngưỡng trong `models/policy.json`, trả `alert_level` (NORMAL/WATCH/INSPECT) kèm `policy_version`.
+
+Lý do tách: thay ngưỡng là **quyết định vận hành** của trưởng bảo trì (REQ-04), xảy ra nhiều lần trong đời một mô hình. Nếu ngưỡng nằm trong model thì mỗi lần chỉnh ngưỡng phải phát hành lại model — sai lệch versioning/audit (FR-09) và giám sát drift theo phân phối risk score (SPEC-05) cần score nguyên bản. Với thiết kế này: **đổi ngưỡng = đổi `policy_version`, `model_version` giữ nguyên**; chỉ tái huấn luyện mới đổi model.
 
 ```json
+// predict(record) — tầng model
 {
   "status": "OK",
   "prediction": 0,
   "risk_score": 0.00838,
-  "alert_level": "NORMAL",          // NORMAL / WATCH / INSPECT / UNRELIABLE
   "failure_type_scores": {"TWF": 0.000844, "HDF": 1.7e-05, "PWF": 0.0, "OSF": 0.0},
-  "model_version": "maintai-ml-1f1a67ae",
-  "thresholds": {"alert": 0.5550784786499102, "watch": 0.3121362750858566}
+  "model_version": "maintai-ml-b0f0d488"
+}
+
+// apply_policy(risk_score) — tầng policy của server
+{
+  "alert_level": "NORMAL",            // NORMAL / WATCH / INSPECT / UNRELIABLE
+  "policy_version": "maintai-policy-2133c0cc"
 }
 ```
 
-- Bản ghi thiếu trường / null / ngoài khoảng hợp lệ / Type sai → `status = "UNRELIABLE"`, **không bao giờ trả prediction Normal** (FR-08, REQ-03) — kiểm thử tự động trong `TestPredictAPI::test_invalid_data_never_normal`.
+(Luồng gộp sẵn cho server: `predict_and_decide(record)` = predict + apply_policy.)
+
+- Bản ghi thiếu trường / null / ngoài khoảng hợp lệ / Type sai → `status = "UNRELIABLE"`, **không bao giờ trả prediction Normal** (FR-08, REQ-03); qua policy, risk score rỗng cũng cho `alert_level = UNRELIABLE` — kiểm thử tự động trong `TestPredictAPI` và `TestPolicy`.
 - Khoảng hợp lệ đầu vào khai báo tại `src/config.py` (`VALID_RANGES`) — ánh xạ trực tiếp tới tầng kiểm tra chất lượng dữ liệu (SPEC-02) sẽ tích hợp với sensor simulator.
+- Test khẳng định nguyên tắc: `test_threshold_change_is_policy_change_not_model_change` và `test_model_card_has_no_thresholds` (ngưỡng chỉ tồn tại duy nhất trong `policy.json`).
 
 ## 11. Tái lập, phiên bản & kiểm thử
 
@@ -160,17 +173,18 @@ maintai_ml/
 │   ├── config.py     # cấu hình: features, cấm, khoảng hợp lệ, ngưỡng mục tiêu, protocol
 │   ├── data.py       # load, validate, feature engineering, split stratified 60/20/20
 │   ├── rules.py      # rule-based baseline (HDF/PWF/OSF/TWF)
-│   ├── train.py      # huấn luyện, chọn mô hình + ngưỡng, lưu artifact + model card
+│   ├── train.py      # huấn luyện, chọn mô hình + ngưỡng, lưu artifact + model card + policy
+│   ├── policy.py     # chính sách ngưỡng (policy.json, policy_version) — tách rời model
 │   ├── evaluate.py   # đánh giá test + slice + figure + evaluation.json
-│   └── predict.py    # API suy luận fail-safe
-├── tests/test_ml.py  # 13 test: leakage, protocol, rule, API, tái lập, nhiễu dữ liệu
-├── models/           # binary_model.joblib, failure_type_models.joblib, model_card.json
+│   └── predict.py    # API suy luận fail-safe (chỉ trả score, không chứa ngưỡng)
+├── tests/test_ml.py  # 16 test: leakage, protocol, rule, API, policy, tái lập, nhiễu dữ liệu
+├── models/           # binary_model.joblib, failure_type_models.joblib, model_card.json, policy.json
 └── reports/          # evaluation.json + 3 hình
 ```
 
-Tái lập: `pip install -r requirements.txt && python3 -m src.train && python3 -m src.evaluate` — chạy lại cho **đúng từng bit** predictions và cùng `model_version` (hash của dữ liệu + features + tham số + seed + ngưỡng; test `TestReproducibility` xác nhận).
+Tái lập: `pip install -r requirements.txt && python3 -m src.train && python3 -m src.evaluate` — chạy lại cho **đúng từng bit** predictions và cùng cặp phiên bản `model_version` + `policy_version` (hash model = dữ liệu + features + tham số + seed, **không chứa ngưỡng**; test `TestReproducibility` xác nhận).
 
-`model_card.json` ghi đầy đủ: phiên bản, thời điểm tạo, mô hình được chọn + điểm val của 3 ứng viên, features, protocol chia, cách xử lý mất cân bằng, ngưỡng + chính sách phân mức, phiên bản sklearn — đáp ứng traceability (FR-09).
+Traceability (FR-09): `model_card.json` ghi phiên bản model, mô hình được chọn + điểm val của 3 ứng viên, features, protocol chia, cách xử lý mất cân bằng, phiên bản sklearn; `policy.json` ghi ngưỡng, chính sách phân mức, `policy_version` và `model_version` mà ngưỡng được suy ra từ đó — **hai phiên bản log độc lập**: log dự đoán lưu cả `model_version` lẫn `policy_version` để truy vết chính xác "khi đó chạy model nào, áp ngưỡng nào".
 
 ## 12. Hạn chế & việc tiếp theo
 

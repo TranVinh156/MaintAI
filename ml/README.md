@@ -10,10 +10,10 @@ Kết quả, protocol, so sánh rule-based baseline và extension dự đoán lo
 pip install -r requirements.txt
 python3 -m src.train        # huấn luyện + chọn ngưỡng trên validation
 python3 -m src.evaluate     # đánh giá test + figures -> reports/
-python3 -m pytest tests/    # 13 test: leakage, protocol, fail-safe, tái lập
+python3 -m pytest tests/    # 16 test: leakage, protocol, fail-safe, policy, tái lập
 python3 -m src.predict      # demo API suy luận
 ```
 
-Đầu ra API: `prediction`, `risk_score`, `model_version`, `alert_level` (NORMAL/WATCH/INSPECT/UNRELIABLE), `failure_type_scores`.
+Đầu ra API: `predict()` trả `risk_score`, `prediction` (nhãn nội tại @0.5), `model_version`, `failure_type_scores`. Việc so ngưỡng thuộc tầng policy của server — `apply_policy(risk_score)` trả `alert_level` (NORMAL/WATCH/INSPECT/UNRELIABLE) kèm `policy_version` riêng. Đổi ngưỡng = đổi policy, không phải đổi model. Luồng gộp: `predict_and_decide()`.
 
-Phiên bản mô hình hiện hành: `maintai-ml-1f1a67ae` — chi tiết trong `models/model_card.json`.
+Phiên bản hiện hành: model `maintai-ml-b0f0d488` · policy `maintai-policy-2133c0cc` — chi tiết trong `models/model_card.json` và `models/policy.json`.

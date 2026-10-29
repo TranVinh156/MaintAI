@@ -1,0 +1,20 @@
+{
+  "policy_version": "maintai-policy-2133c0cc",
+  "thresholds": {
+    "alert": 0.5550784786499102,
+    "watch": 0.3121362750858566
+  },
+  "policy": {
+    "INSPECT": "p >= alert",
+    "WATCH": "watch <= p < alert",
+    "NORMAL": "p < watch"
+  },
+  "derived_from": {
+    "model_version": "maintai-ml-b0f0d488",
+    "validation_metrics": {
+      "val_recall_at_alert": 0.8529411764705882,
+      "val_precision_at_alert": 0.58
+    }
+  },
+  "created_at": "2026-10-29T15:21:34"
+}
