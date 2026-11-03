@@ -1,6 +1,6 @@
 # MaintAI Frontend
 
-Frontend React + TypeScript cho MaintAI, thiết kế desktop-first theo giao diện Figma hiện tại, có bố cục thích ứng cho màn hình nhỏ.
+Frontend React + TypeScript cho MaintAI, có bố cục thích ứng cho màn hình nhỏ. 
 
 ## Chạy cục bộ
 
