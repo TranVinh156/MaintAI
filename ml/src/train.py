@@ -3,7 +3,7 @@
 Pipeline theo protocol chung:
 1. Chia stratified 60/20/20 (seed 42) — xem src/data.py
 2. Huấn luyện 3 mô hình trên train: LogisticRegression (baseline đơn giản),
-   RandomForest và HistGradientBoosting (giải pháp nhóm lựa chọn)
+   RandomForest và GradientBoosting (giải pháp nhóm lựa chọn)
 3. Chọn mô hình theo PR-AUC trên VALIDATION
 4. Chọn ngưỡng cảnh báo trên VALIDATION: ngưỡng CAO NHẤT vẫn đạt
    recall >= 0.85 (SPEC-01) — tối đa hóa precision dưới ràng buộc recall
@@ -211,9 +211,9 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
 
     joblib.dump(best_model, output_dir / "binary_model.joblib")
     joblib.dump(mode_models, output_dir / "failure_type_models.joblib")
-    with open(output_dir / "model_card.json", "w") as f:
+    with open(output_dir / "model_card.json", "w", encoding="utf-8") as f:
         json.dump(model_card, f, indent=2, ensure_ascii=False, default=str)
-    with open(output_dir / "policy.json", "w") as f:
+    with open(output_dir / "policy.json", "w", encoding="utf-8") as f:
         json.dump(policy, f, indent=2, ensure_ascii=False, default=str)
 
     print(f"Đã chọn mô hình: {best_name}")
@@ -226,4 +226,6 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
 
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
     run()

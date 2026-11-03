@@ -54,7 +54,7 @@ def build_policy(thresholds: dict, model_version: str, validation_metrics: dict)
 
 
 def load_policy(models_dir=config.MODELS_DIR) -> dict:
-    return json.loads((Path(models_dir) / "policy.json").read_text())
+    return json.loads((Path(models_dir) / "policy.json").read_text(encoding="utf-8"))
 
 
 def apply_policy(risk_score, policy: dict | None = None) -> dict:

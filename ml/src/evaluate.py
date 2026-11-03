@@ -218,8 +218,8 @@ def _save_figures(p_test, y_test, pred_test, threshold, sweep, test, path_prefix
 def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
     reports_dir.mkdir(parents=True, exist_ok=True)
     splits, stats = load_split()
-    card = json.loads((models_dir / "model_card.json").read_text())
-    policy = json.loads((models_dir / "policy.json").read_text())
+    card = json.loads((models_dir / "model_card.json").read_text(encoding="utf-8"))
+    policy = json.loads((models_dir / "policy.json").read_text(encoding="utf-8"))
     model = joblib.load(models_dir / "binary_model.joblib")
     mode_models = joblib.load(models_dir / "failure_type_models.joblib")
     t_alert = policy["thresholds"]["alert"]
@@ -296,7 +296,7 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
         },
     }
 
-    with open(reports_dir / "evaluation.json", "w") as f:
+    with open(reports_dir / "evaluation.json", "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False, default=str)
 
     _save_figures(p_test, y_test, pred_test, t_alert, sweep, test, reports_dir)
@@ -319,4 +319,6 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
 
 
 if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
     run()

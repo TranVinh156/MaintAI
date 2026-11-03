@@ -61,7 +61,7 @@ Ba mô hình, cùng feature set, cùng protocol; mất cân bằng xử lý bằ
 
 ## 6. Chọn ngưỡng trên validation (SPEC-01)
 
-Quy tắc: **ngưỡng cao nhất** trên validation vẫn đạt **recall ≥ 0.85** (dự phòng chênh lệch val/test so với mục tiêu test 0.80 theo REQ-01) → tối đa hóa precision dưới ràng buộc recall.
+Quy tắc: **ngưỡng cao nhất** trên validation vẫn đạt **recall ≥ 0.85**, bằng đúng mục tiêu Recall ≥ 0.85 trên test của CHỦ ĐỀ 3 → tối đa hóa precision dưới ràng buộc recall.
 
 - **Ngưỡng alert (INSPECT): 0.5551** — val recall 0.853, val precision 0.580. Ngưỡng **lưu trong `models/policy.json` với `policy_version` riêng**, tách rời `model_version` (lý do ở mục 10).
 - **Ngưỡng watch (cảnh báo sớm, mức WATCH): 0.3121** — val recall ≥ 0.95, phục vụ phân mức `NORMAL / WATCH / INSPECT` của SPEC-03.
@@ -177,12 +177,12 @@ maintai_ml/
 │   ├── policy.py     # chính sách ngưỡng (policy.json, policy_version) — tách rời model
 │   ├── evaluate.py   # đánh giá test + slice + figure + evaluation.json
 │   └── predict.py    # API suy luận fail-safe (chỉ trả score, không chứa ngưỡng)
-├── tests/test_ml.py  # 16 test: leakage, protocol, rule, API, policy, tái lập, nhiễu dữ liệu
+├── tests/test_ml.py  # 17 test: leakage, protocol, rule, API, policy, tái lập, nhiễu dữ liệu
 ├── models/           # binary_model.joblib, failure_type_models.joblib, model_card.json, policy.json
 └── reports/          # evaluation.json + 3 hình
 ```
 
-Tái lập: `pip install -r requirements.txt && python3 -m src.train && python3 -m src.evaluate` — chạy lại cho **đúng từng bit** predictions và cùng cặp phiên bản `model_version` + `policy_version` (hash model = dữ liệu + features + tham số + seed, **không chứa ngưỡng**; test `TestReproducibility` xác nhận).
+Tái lập: `pip install -r requirements.txt && python3 -m src.train && python3 -m src.evaluate` — chạy lại cho cùng cặp phiên bản `model_version` + `policy_version` (hash model = dữ liệu + features + tham số + seed, **không chứa ngưỡng**), cùng ngưỡng và **cùng mọi quyết định cảnh báo**; xác suất có thể lệch rất nhỏ (~1e-3) khi train trên máy hoặc phiên bản numpy khác (test `TestReproducibility` xác nhận).
 
 Traceability (FR-09): `model_card.json` ghi phiên bản model, mô hình được chọn + điểm val của 3 ứng viên, features, protocol chia, cách xử lý mất cân bằng, phiên bản sklearn; `policy.json` ghi ngưỡng, chính sách phân mức, `policy_version` và `model_version` mà ngưỡng được suy ra từ đó — **hai phiên bản log độc lập**: log dự đoán lưu cả `model_version` lẫn `policy_version` để truy vết chính xác "khi đó chạy model nào, áp ngưỡng nào".
 

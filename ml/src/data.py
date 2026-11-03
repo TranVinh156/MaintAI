@@ -27,8 +27,13 @@ def validate_record(record: dict) -> list[str]:
     errors = []
     for col, (lo, hi) in config.VALID_RANGES.items():
         v = record.get(col)
-        if v is None or (isinstance(v, float) and np.isnan(v)):
+        if v is None or (isinstance(v, (float, np.floating)) and np.isnan(v)):
             errors.append(f"thiếu/giá trị null: {col}")
+        elif isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating)):
+            # chuỗi, list, bool... phải bị chặn ở đây, không được để phép so sánh ném lỗi
+            errors.append(f"không phải số: {col}={v!r}")
+        elif not np.isfinite(v):
+            errors.append(f"giá trị vô hạn: {col}={v}")
         elif not (lo <= v <= hi):
             errors.append(f"ngoài khoảng hợp lệ [{lo}, {hi}]: {col}={v}")
     t = record.get("Type")

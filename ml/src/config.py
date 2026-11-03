@@ -29,9 +29,11 @@ RAW_FEATURES = [
 ]
 
 # Kiểm tra tính hợp lệ của dữ liệu đầu vào (SPEC-02: fail-safe, không impute âm thầm)
+# Khoảng phải bao trọn dữ liệu AI4I (Air 295.3–304.5 K, Process 305.7–313.8 K),
+# nếu không bản ghi bình thường sẽ bị đánh UNRELIABLE — có test kiểm tra.
 VALID_RANGES = {
-    "Air temperature [K]": (293.0, 304.0),
-    "Process temperature [K]": (298.0, 314.0),
+    "Air temperature [K]": (293.0, 306.0),
+    "Process temperature [K]": (298.0, 316.0),
     "Rotational speed [rpm]": (1000.0, 3000.0),
     "Torque [Nm]": (0.0, 100.0),
     "Tool wear [min]": (0.0, 260.0),
@@ -41,8 +43,8 @@ VALID_TYPES = {"L", "M", "H"}
 # Protocol chia dữ liệu
 SPLIT = {"train": 0.6, "val": 0.2, "test": 0.2}
 
-# Ràng buộc chọn ngưỡng (SPEC-01: recall >= 0.85 trên validation để dự phòng
-# chênh lệch val/test so với mục tiêu REQ-01/test chung 0.80)
+# Ràng buộc chọn ngưỡng (SPEC-01): recall >= 0.85 trên validation, bằng đúng
+# mục tiêu Recall >= 0.85 trên test của CHỦ ĐỀ 3 (không còn biên dự phòng)
 MIN_VAL_RECALL = 0.85
 
 # Phân mức rủi ro 4 trạng thái (thuộc SPEC-03 của hệ thống; ML chỉ đề xuất mức,
