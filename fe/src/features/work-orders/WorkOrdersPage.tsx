@@ -97,7 +97,7 @@ export function WorkOrdersPage() {
         {FILTERS.map(f => (
           <ToggleGroupItem key={f} value={f}>
             {f}
-            <span className="text-[11px] text-muted-foreground in-data-[state=on]:text-foreground/70">{inArea.filter(o => matches(f, o)).length}</span>
+            <span className="text-[11px] font-medium tabular-nums text-muted-foreground in-data-[state=on]:text-primary-foreground">{inArea.filter(o => matches(f, o)).length}</span>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

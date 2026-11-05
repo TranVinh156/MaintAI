@@ -21,7 +21,7 @@ function AssignBody() {
           <li key={id} className="flex items-center gap-2">
             {checked.includes(id)
               ? <CheckCircle2 className="size-4 flex-none text-success" />
-              : <span aria-hidden className="size-4 flex-none rounded-full border" />}
+              : <span aria-hidden className="size-4 flex-none rounded-sm border" />}
             <span className={checked.includes(id) ? undefined : 'text-muted-foreground'}>{label}</span>
           </li>
         ))}

@@ -17,7 +17,7 @@ export function ProgressBar({ value, max, label, tone = 'default', className }: 
       max={Math.max(max, 1)}
       aria-label={label}
       className={cn(
-        'h-1.5 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted',
+        'h-1.5 w-full appearance-none overflow-hidden rounded-sm bg-muted [&::-webkit-progress-bar]:bg-muted',
         tone === 'default' && '[&::-moz-progress-bar]:bg-info [&::-webkit-progress-value]:bg-info',
         tone === 'success' && '[&::-moz-progress-bar]:bg-success [&::-webkit-progress-value]:bg-success',
         tone === 'muted' && '[&::-moz-progress-bar]:bg-muted-foreground/40 [&::-webkit-progress-value]:bg-muted-foreground/40',

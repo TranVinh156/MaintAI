@@ -19,7 +19,7 @@ export function SearchInput({ value, onValueChange, className, placeholder = 'TÃ
         onChange={e => onValueChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-10.5 rounded-full pl-10 text-[13px]"
+        className="h-10.5 rounded-sm pl-10 text-[13px]"
         {...props}
       />
     </div>

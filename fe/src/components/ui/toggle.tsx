@@ -11,7 +11,7 @@ const toggleVariants = cva(
         default: "bg-transparent",
         outline:
           "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground",
-        chip: "rounded-full border bg-background text-[13px] font-normal hover:border-foreground/30 hover:bg-background hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-medium data-[state=on]:text-primary-foreground",
+        chip: "rounded-sm border bg-background text-[13px] font-normal hover:border-foreground/30 hover:bg-background hover:text-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-medium data-[state=on]:text-primary-foreground",
       },
       size: {
         default: "h-9.5 min-w-9 px-3.5",

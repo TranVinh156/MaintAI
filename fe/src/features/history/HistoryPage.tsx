@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useWorkspace } from '@/app/workspace';
 import { PageHeader } from '@/components/common/PageHeader';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -43,28 +45,68 @@ function SupervisorHistory() {
 
 function TechnicianHistory() {
   const { orders, search } = useWorkspace();
+  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const rows = orders.filter(o => ['Đã hoàn tất', 'Cảnh báo sai'].includes(o.status) && matches(search, o.id, o.machineId));
   return (
-    <Table className="min-w-190">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Công việc</TableHead>
-          <TableHead>Thiết bị</TableHead>
-          <TableHead>Trạng thái</TableHead>
-          <TableHead>Kết quả</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map(o => (
-          <TableRow key={o.id}>
-            <TableCell>{o.id}</TableCell>
-            <TableCell>{o.machineId}</TableCell>
-            <TableCell><StatusBadge status={o.status} /></TableCell>
-            <TableCell className="whitespace-normal">{o.result || 'Đã lưu kết quả kiểm tra.'}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      <ul className="grid gap-2.5 p-3 md:hidden">
+        {rows.map(o => {
+          const expanded = expandedOrder === o.id;
+          const resultId = `technician-history-result-${o.id}`;
+          return (
+            <li key={o.id} className="overflow-hidden rounded-sm border bg-card">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={resultId}
+                onClick={() => setExpandedOrder(expanded ? null : o.id)}
+                className="flex min-h-16 w-full min-w-0 items-center gap-3 px-3 py-3 text-left outline-none transition-colors hover:bg-muted/45 focus-visible:ring-[3px] focus-visible:ring-ring"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
+                    <span>{o.id}</span>
+                    <span className="font-normal text-muted-foreground">{o.machineId}</span>
+                    <StatusBadge status={o.status} />
+                  </span>
+                  <span className="mt-1 block truncate text-sm text-muted-foreground">{o.title}</span>
+                </span>
+                <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {expanded && (
+                <div id={resultId} className="border-t bg-muted/20 px-3 py-3.5">
+                  <p className="mb-1 text-xs font-semibold text-muted-foreground">Kết quả đã ghi</p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+                    {o.result?.trim() || 'Chưa có nội dung kết quả được lưu.'}
+                  </p>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden md:block">
+        <Table className="min-w-190">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Công việc</TableHead>
+              <TableHead>Thiết bị</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead>Kết quả</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(o => (
+              <TableRow key={o.id}>
+                <TableCell>{o.id}</TableCell>
+                <TableCell>{o.machineId}</TableCell>
+                <TableCell><StatusBadge status={o.status} /></TableCell>
+                <TableCell className="whitespace-normal">{o.result || 'Đã lưu kết quả kiểm tra.'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
@@ -75,7 +117,7 @@ export function HistoryPage() {
     <>
       <PageHeader
         title={isSupervisor ? 'Lịch sử cảnh báo' : 'Lịch sử xử lý'}
-        description={isSupervisor ? 'Tra cứu kết quả và lịch sử xử lý cảnh báo.' : 'Các công việc đã hoàn tất trong khu.'}
+        description={isSupervisor ? 'Tra cứu kết quả và lịch sử xử lý cảnh báo.' : 'Các công việc đã hoàn tất.'}
         actions={<SearchInput value={search} onValueChange={setSearch} placeholder="Tìm mã máy hoặc mã công việc" />}
       />
       {isSupervisor && (

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500&family=Roboto:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
@@ -11,67 +11,76 @@
  * Xem docs/component-guidelines.md.
  */
 :root {
-  --radius: 1rem;
+  --radius: 0.25rem;
 
   /* Bề mặt */
   --background: #ffffff;
-  --foreground: #14140f;
-  --card: #fcfcf4; /* "paper" — nền panel, sidebar */
-  --card-foreground: #14140f;
+  --foreground: #1f2937;
+  --card: #ffffff;
+  --card-foreground: #1f2937;
   --popover: #ffffff;
-  --popover-foreground: #14140f;
+  --popover-foreground: #1f2937;
 
   /* Hành động */
-  --primary: #beff50; /* lime thương hiệu */
-  --primary-foreground: #14140f;
-  --secondary: #f4f4ea;
-  --secondary-foreground: #14140f;
-  --accent: #f0f0e6; /* hover nhẹ */
-  --accent-foreground: #14140f;
-  --muted: #f5f5ec; /* header bảng, nền phụ */
-  --muted-foreground: #6e6e64;
-  --destructive: #d63b38;
+  --primary: #1d63ed;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #1f2937;
+  --accent: #e8f0ff;
+  --accent-foreground: #173b83;
+  --muted: #f3f4f6;
+  --muted-foreground: #667085;
+  --destructive: #d52536;
   --destructive-foreground: #ffffff;
 
   /* Viền & focus */
-  --border: #e5e3d5;
-  --input: #e5e3d5;
-  --ring: #beff50;
+  --border: #e1e5eb;
+  --input: #cbd5e1;
+  --ring: #1d63ed;
 
   /* Trạng thái nghiệp vụ (badge, dot, banner). *-soft = nền, không hậu tố = chữ/biểu tượng. */
-  --success: #267348;
-  --success-soft: #eaf3e6;
-  --success-border: #dce8ce;
-  --warning: #624700;
-  --warning-soft: #fff3a6; /* ~ rgba(255,235,80,.6) trên nền trắng */
-  --danger: #b72b2b;
-  --danger-soft: #ffe9e7;
-  --danger-border: #f0b5b0;
-  --info: #46643b;
-  --info-soft: #ebf1e7;
-  --neutral: #5f5f57;
-  --neutral-soft: #efefe9;
+  --success: #18794e;
+  --success-soft: #e8f4ed;
+  --success-border: #c8e5d3;
+  --warning: #633f28;
+  --warning-soft: #fff4dc;
+  --warning-border: #f0d9b4;
+  --warning-icon: #bf6519;
+  --danger: #d52536;
+  --danger-soft: #feeeec;
+  --danger-border: #f1c2bd;
+  --info: #1d63ed;
+  --info-soft: #e8f0ff;
+  --neutral: #667085;
+  --neutral-soft: #f0f2f5;
 
   /* Màu chấm trạng thái thiết bị trên sơ đồ */
-  --machine-active: #beff50;
-  --machine-abnormal: #ff5050;
-  --machine-off: #bebebe;
-  --machine-degraded: #e0a100;
-  --machine-no-data: #b72b2b;
+  --machine-active: #18794e;
+  --machine-abnormal: #d52536;
+  --machine-off: #98a2b3;
+  --machine-degraded: #c98200;
+  --machine-no-data: #d52536;
 
   /* Sidebar (shadcn convention) */
-  --sidebar: #fcfcf4;
-  --sidebar-foreground: #48483f;
-  --sidebar-primary: #beff50;
-  --sidebar-primary-foreground: #14140f;
-  --sidebar-accent: #f0f0e6;
-  --sidebar-accent-foreground: #14140f;
-  --sidebar-border: #e5e3d5;
-  --sidebar-ring: #beff50;
+  --sidebar: #f9f9fa;
+  --sidebar-foreground: #1d1d1d;
+  --sidebar-icon: #505968;
+  --sidebar-primary: #d6e1f8;
+  --sidebar-primary-foreground: #1d1d1d;
+  --sidebar-accent: #edf1f7;
+  --sidebar-accent-foreground: #1d1d1d;
+  --sidebar-border: #e5e7eb;
+  --sidebar-ring: #1d63ed;
+
+  /* Thanh thương hiệu ngang theo dải xanh chuyển sắc của Docker Desktop. */
+  --topbar-start: #0c49c2;
+  --topbar-mid: #1456d7;
+  --topbar-end: #1d63ed;
 }
 
 @theme inline {
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: Roboto, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-brand: Quicksand, Roboto, ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -98,6 +107,8 @@
   --color-success-border: var(--success-border);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-warning-icon: var(--warning-icon);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-border: var(--danger-border);
@@ -114,6 +125,7 @@
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-icon: var(--sidebar-icon);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -121,12 +133,12 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Thang bo góc: sm 9px (input) · md 12px · lg 16px (khối con) · xl 20px · 2xl 22px (panel) */
-  --radius-sm: calc(var(--radius) - 7px);
-  --radius-md: calc(var(--radius) - 4px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 6px);
+  /* Bo góc vuông nhẹ theo giao diện Docker Desktop. */
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
 
   --shadow-overlay: 0 18px 60px rgb(20 20 15 / 0.14);
   --shadow-raised: 0 12px 40px rgb(20 20 15 / 0.045);
@@ -151,6 +163,11 @@
   ::selection {
     @apply bg-primary text-primary-foreground;
   }
+}
+
+.app-topbar {
+  background: linear-gradient(108deg, var(--topbar-start) 0%, var(--topbar-mid) 58%, var(--topbar-end) 100%);
+  box-shadow: 0 1px 0 rgb(15 38 94 / 0.24);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -107,7 +107,7 @@ function RecordsPanel() {
     <RequiresApi>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <div className="grid gap-5">
-          <LaborPanel detail={detail} canLog={mineInProgress} />
+          <LaborPanel detail={detail} canLog={mineInProgress} mobileCompact />
           <PartsPanel detail={detail} canIssue={mineInProgress && currentOrder.status === 'Đang xử lý'} />
         </div>
         <WorkOrderHistory events={detail.events} />
@@ -138,10 +138,13 @@ export function TaskDetailPage() {
         </>}
       />
       <Tabs value={detailTab} onValueChange={v => setDetailTab(v as DetailTab)} className="gap-0">
-        <TabsList className="mb-4.5 w-full sm:w-fit">
-          <TabsTrigger value="checklist"><ClipboardCheck />Checklist</TabsTrigger>
-          {currentOrder.alertId && <TabsTrigger value="brief"><BookOpen />Hướng dẫn bảo trì</TabsTrigger>}
-          <TabsTrigger value="records"><Timer />Giờ công & phụ tùng</TabsTrigger>
+        <TabsList className="mb-4.5 grid w-full grid-cols-2 gap-1.5 sm:inline-flex sm:w-fit sm:grid-cols-none">
+          <TabsTrigger className="h-auto min-h-9.5 w-full min-w-0 justify-start whitespace-normal px-2 py-2 text-left leading-tight sm:h-9.5 sm:w-auto sm:flex-none sm:justify-center sm:whitespace-nowrap sm:px-4 sm:text-center" value="checklist"><ClipboardCheck />Checklist</TabsTrigger>
+          {currentOrder.alertId && <TabsTrigger className="h-auto min-h-9.5 w-full min-w-0 justify-start whitespace-normal px-2 py-2 text-left leading-tight sm:h-9.5 sm:w-auto sm:flex-none sm:justify-center sm:whitespace-nowrap sm:px-4 sm:text-center" value="brief"><BookOpen />Hướng dẫn bảo trì</TabsTrigger>}
+          <TabsTrigger className={cn(
+            'h-auto min-h-9.5 w-full min-w-0 justify-start whitespace-normal px-2 py-2 text-left leading-tight sm:h-9.5 sm:w-auto sm:flex-none sm:justify-center sm:whitespace-nowrap sm:px-4 sm:text-center',
+            currentOrder.alertId ? 'col-span-2 sm:col-span-1' : 'col-span-1',
+          )} value="records"><Timer />Giờ công &amp; phụ tùng</TabsTrigger>
         </TabsList>
         {awaiting ? (
           <TaskInfoPanel wide />
