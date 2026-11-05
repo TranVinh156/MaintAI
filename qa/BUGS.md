@@ -17,11 +17,18 @@ Chạy riêng các test bug: `cd qa && .venv/Scripts/python -m pytest -m bug -p 
 | QA-API-03 | Trung bình | `POST /api/work-orders/:id/complete` | maintai-d8 | **Đã sửa**, QA xác nhận qua HTTP 2026-11-04 |
 | QA-API-02 | Thấp | `POST /api/work-orders/:id/recommendation-feedback` | maintai-d8 | **Đã sửa**, QA xác nhận qua HTTP 2026-11-04 |
 | QA-API-01 | Thấp | `POST /api/ingest` (gửi lại) | maintai-d8 | **Đã sửa**, QA xác nhận qua HTTP 2026-11-04 |
+| QA-BE-05 | Thấp | ánh xạ lỗi validate tham số (`@Validated`) | phiên setup kiểm thử | **Đã sửa** 2026-11-05, JUnit `OperationsControllerComponentTest` xác nhận |
 
 > **2026-11-04:** backend chuyển từ Python sang Java 21 + Spring Boot. Bốn bug QA-BE-* được mang sang bản Java và sẽ được kiểm lại qua HTTP (`qa/api`).
 > `qa/backend_unit` chỉ áp dụng cho bản Python và tự bỏ qua khi không còn `backend/app`. Unit test của bản Java nằm ở `backend/src/test` (JUnit, do đội backend viết).
 
 ---
+
+### QA-BE-05: Tham số query vượt ràng buộc trả 500 thay vì 422
+- **Tái hiện:** `backend/src/test/java/com/maintai/ops/OperationsControllerComponentTest.java::limitOutOfRangeIs422` (`GET /api/alerts?limit=0`)
+- **Nguyên nhân:** Controller gắn `@Validated` ở mức lớp nên `@Min`/`@Max` trên `@RequestParam` được kiểm bằng AOP và ném `jakarta.validation.ConstraintViolationException`. `GlobalExceptionHandler` không ánh xạ exception này, nên nó rơi xuống lưới cuối và trả 500 kèm log ERROR.
+- **Ảnh hưởng:** Mọi tham số có ràng buộc (`limit` của alerts, readings, ...) trả 500 khi sai. Client không biết lỗi do mình, còn log và cảnh báo vận hành bị nhiễu.
+- **Sửa:** Thêm `ConstraintViolationException` vào handler `invalid` (422 "Dữ liệu gửi lên không hợp lệ.").
 
 ### QA-DB-01: Truyền `p_expected_version = NULL` thì khoá lạc quan bị bỏ qua
 - **Tái hiện:** `qa/db/test_alert_lifecycle.py::test_null_expected_version_does_not_bypass_optimistic_lock`

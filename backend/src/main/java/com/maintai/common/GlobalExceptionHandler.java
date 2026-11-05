@@ -94,8 +94,10 @@ public class GlobalExceptionHandler {
         return body((HttpStatus) m[0], (String) m[1]);
     }
 
+    /** QA-BE-05: @Validated ở controller ném ConstraintViolationException (vd. ?limit=0) — trước đây rơi xuống 500. */
     @ExceptionHandler({MethodArgumentNotValidException.class, HandlerMethodValidationException.class,
-            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            jakarta.validation.ConstraintViolationException.class})
     ResponseEntity<Map<String, String>> invalid(Exception e) {
         String detail = "Dữ liệu gửi lên không hợp lệ.";
         if (e instanceof MethodArgumentNotValidException v && v.getBindingResult().getFieldError() != null) {
