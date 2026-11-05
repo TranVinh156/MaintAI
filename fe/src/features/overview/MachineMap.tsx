@@ -215,7 +215,7 @@ function AreaLocator({ current, onOpenArea }: { current: string; onOpenArea: (ar
   return (
     <nav aria-label="Vị trí khu trong xưởng" className="grid w-28 flex-none gap-1 rounded-md border bg-background p-1.5">
       <div className="flex gap-1">{NORTH.map(cell)}</div>
-      <div className="h-1 rounded-full border border-dashed bg-muted/50" aria-hidden />
+      <div className="h-1 rounded-sm border border-dashed bg-muted/50" aria-hidden />
       <div className="flex gap-1">{SOUTH.map(cell)}</div>
     </nav>
   );

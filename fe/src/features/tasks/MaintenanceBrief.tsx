@@ -64,7 +64,7 @@ export function MaintenanceBrief() {
           return (
             <Card key={item.id} variant="inset" data-submitted={submitted || undefined} className="gap-3 px-4 py-4 sm:px-5 data-submitted:bg-card">
               <header className="flex flex-wrap items-center gap-3">
-                <span className="grid size-8.5 flex-none place-items-center rounded-[11px] border bg-info-soft text-xs font-semibold text-info">{String(index + 1).padStart(2, '0')}</span>
+                <span className="grid size-8.5 flex-none place-items-center rounded-sm border bg-info-soft text-xs font-semibold text-info">{String(index + 1).padStart(2, '0')}</span>
                 <h3 className="text-base leading-snug font-semibold tracking-[-.15px]">{item.title}</h3>
                 {reference && (
                   <Button variant="secondary" size="xs" className="rounded-sm" onClick={() => openSource(reference.id)} aria-label={`Mở sổ tay, mục ${sectionNumber(reference)}`}>

@@ -37,7 +37,7 @@ export function AlertsPage() {
         {ALERT_FILTERS.map(filter => (
           <ToggleGroupItem key={filter} value={filter}>
             {filter}
-            <span className="text-[11px] text-muted-foreground in-data-[state=on]:text-foreground/70">{alerts.filter(a => matchesFilter(filter, a)).length}</span>
+            <span className="text-[11px] font-medium tabular-nums text-muted-foreground in-data-[state=on]:text-primary-foreground">{alerts.filter(a => matchesFilter(filter, a)).length}</span>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

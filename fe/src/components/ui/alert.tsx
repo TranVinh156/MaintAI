@@ -12,6 +12,8 @@ const alertVariants = cva(
           "border-machine-abnormal bg-danger-soft/50 text-danger *:data-[slot=alert-description]:text-danger/85",
         success:
           "border-success-border bg-success-soft text-success *:data-[slot=alert-description]:text-success/85",
+        warning:
+          "border-warning-border bg-warning-soft text-warning [&>svg]:text-warning-icon *:data-[slot=alert-description]:text-warning/90",
       },
     },
     defaultVariants: {

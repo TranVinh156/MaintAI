@@ -72,7 +72,7 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-5 right-5 grid size-10 place-items-center rounded-full border bg-background transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none">
+          <SheetPrimitive.Close className="absolute top-5 right-5 grid size-10 place-items-center rounded-sm border bg-background transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden disabled:pointer-events-none">
             <XIcon className="size-5" />
             <span className="sr-only">Đóng</span>
           </SheetPrimitive.Close>

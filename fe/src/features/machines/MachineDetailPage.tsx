@@ -61,7 +61,7 @@ function AreaMiniMap({ machine, machines, onOpen }: { machine: Pick<Machine, 'id
               title={m.id}
               className={cn(
                 'flex h-9 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-sm border text-[10px] font-medium transition-colors outline-none hover:border-foreground/35 focus-visible:ring-[3px] focus-visible:ring-ring',
-                m.id === machine.id ? 'border-foreground bg-primary text-primary-foreground' : 'bg-card',
+                m.id === machine.id ? 'border-primary bg-sidebar-primary text-sidebar-primary-foreground' : 'bg-card',
               )}
             >
               <MachineStatusDot status={m.status} className="size-1.75" />

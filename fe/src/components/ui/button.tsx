@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils"
 
 /**
  * Nút MaintAI: dạng pill.
- * - default: hành động chính (lime). Tối đa 1 nút default trong một vùng hành động.
+ * - default: hành động chính màu xanh MaintAI. Tối đa 1 nút default trong một vùng hành động.
  * - outline: hành động phụ.
  * - destructive-outline: hành động rủi ro (chuyển cấp…), không dùng nền đỏ đặc.
  * - ghost/link: hành động ít quan trọng, liên kết trong bảng, nút quay lại.
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] outline-none active:scale-[.985] focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-55 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] outline-none active:scale-[.985] focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-55 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
