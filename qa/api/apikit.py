@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 
 import httpx
 
@@ -14,6 +15,37 @@ TECH_PHONE = os.environ.get("QA_TECH_PHONE", "0900000001")
 TECH2_PHONE = os.environ.get("QA_TECH2_PHONE", "0900000002")
 OTP_CODE = os.environ.get("QA_OTP_CODE", "123456")   # OTP_DEV_CODE, chỉ khi APP_ENV=dev
 INGEST_KEY = os.environ.get("QA_INGEST_KEY", "mk_ingest_demo_7f3a9c2e5b1d4f60")
+
+
+class NginxRateLimitRetry(httpx.HTTPTransport):
+    """Lùi lại rồi gửi lại khi nginx trả 429 (limit_req 30 r/s mỗi IP, xem deploy/nginx/default.conf).
+
+    Cả bộ test chạy từ một IP và nhanh hơn người dùng thật nhiều, nên trên runner CI nhanh nó vượt giới hạn
+    và mọi request sau đó bị chặn. 429 của nginx là trang HTML; 429 của backend (cooldown OTP, chống dò mã) là
+    JSON và được trả nguyên cho test, vì đó là hành vi đang được kiểm.
+    """
+    retries = 0  # tổng số lần phải gửi lại trong phiên, in ở cuối báo cáo
+
+    def __init__(self, attempts: int = 8, **kwargs):
+        super().__init__(**kwargs)
+        self.attempts = attempts
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        request.read()  # giữ thân request để gửi lại được
+        for attempt in range(self.attempts):
+            response = super().handle_request(request)
+            if response.status_code != 429 or "text/html" not in response.headers.get("content-type", ""):
+                return response
+            response.read()
+            response.close()
+            NginxRateLimitRetry.retries += 1
+            time.sleep(min(0.25 * 2 ** attempt, 4.0))  # 0,25 s → 4 s: đủ để bucket 30 r/s xả bớt
+        return super().handle_request(request)
+
+
+def api_client(base_url: str, **kwargs) -> httpx.Client:
+    """httpx.Client dùng chung cho qa/api: base_url + gửi lại khi bị nginx giới hạn tốc độ."""
+    return httpx.Client(base_url=base_url, timeout=15, transport=NginxRateLimitRetry(), **kwargs)
 
 
 def reachable_error() -> str | None:

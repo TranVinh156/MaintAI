@@ -1,4 +1,6 @@
 import { expect, request, type APIRequestContext, type APIResponse } from '@playwright/test';
+
+type RequestOptions = Parameters<APIRequestContext['fetch']>[1];
 import { BASE_URL, E2E_MARK, INGEST_KEY, OTP_CODE, SUP_PASS, SUP_USER, TECH } from './env';
 
 /**
@@ -39,9 +41,24 @@ export class MaintaiApi {
 
   private auth(token: string) { return { Authorization: `Bearer ${token}` }; }
 
+  /**
+   * Gửi lại khi nginx trả 429 (limit_req 30 r/s mỗi IP): helper chạy nhanh hơn người dùng thật.
+   * 429 của backend (cooldown OTP) là JSON và được trả nguyên cho người gọi.
+   */
+  private async send(method: 'GET' | 'POST', url: string, options: RequestOptions = {}): Promise<APIResponse> {
+    for (let attempt = 0; ; attempt++) {
+      const res = await this.ctx.fetch(url, { ...options, method });
+      const nginxLimit = res.status() === 429 && (res.headers()['content-type'] ?? '').includes('text/html');
+      if (!nginxLimit || attempt >= 7) return res;
+      await new Promise(r => setTimeout(r, Math.min(250 * 2 ** attempt, 4_000)));
+    }
+  }
+  private get(url: string, options?: RequestOptions) { return this.send('GET', url, options); }
+  private post(url: string, options?: RequestOptions) { return this.send('POST', url, options); }
+
   // ---- phiên ----
   async supervisorToken(username = SUP_USER, password = SUP_PASS): Promise<string> {
-    const res = await this.ctx.post('/api/auth/supervisor/login', { data: { username, password } });
+    const res = await this.post('/api/auth/supervisor/login', { data: { username, password } });
     return (await json<{ accessToken: string }>(res, `đăng nhập ${username}`)).accessToken;
   }
 
@@ -51,26 +68,26 @@ export class MaintaiApi {
   async technicianToken(phone: string): Promise<string> {
     const cached = this.techTokens.get(phone);
     if (cached) return cached;
-    let res = await this.ctx.post('/api/auth/technician/otp', { data: { phone } });
+    let res = await this.post('/api/auth/technician/otp', { data: { phone } });
     if (res.status() === 429) {
       await new Promise(r => setTimeout(r, 31_000));
-      res = await this.ctx.post('/api/auth/technician/otp', { data: { phone } });
+      res = await this.post('/api/auth/technician/otp', { data: { phone } });
     }
     expect([200, 204], `xin OTP ${phone}: ${await res.text()}`).toContain(res.status());
-    const verify = await this.ctx.post('/api/auth/technician/verify', { data: { phone, code: OTP_CODE } });
+    const verify = await this.post('/api/auth/technician/verify', { data: { phone, code: OTP_CODE } });
     const token = (await json<{ accessToken: string }>(verify, `xác thực OTP ${phone}`)).accessToken;
     this.techTokens.set(phone, token);
     return token;
   }
 
   async me(token: string): Promise<{ id: number }> {
-    return json(await this.ctx.get('/api/staff/me', { headers: this.auth(token) }), 'GET /api/staff/me');
+    return json(await this.get('/api/staff/me', { headers: this.auth(token) }), 'GET /api/staff/me');
   }
 
   // ---- đọc ----
-  async machines(token: string) { return json<ApiMachine[]>(await this.ctx.get('/api/machines', { headers: this.auth(token) }), 'GET /api/machines'); }
-  async alerts(token: string) { return json<ApiAlert[]>(await this.ctx.get('/api/alerts', { headers: this.auth(token) }), 'GET /api/alerts'); }
-  async workOrders(token: string) { return json<ApiWorkOrder[]>(await this.ctx.get('/api/work-orders', { headers: this.auth(token) }), 'GET /api/work-orders'); }
+  async machines(token: string) { return json<ApiMachine[]>(await this.get('/api/machines', { headers: this.auth(token) }), 'GET /api/machines'); }
+  async alerts(token: string) { return json<ApiAlert[]>(await this.get('/api/alerts', { headers: this.auth(token) }), 'GET /api/alerts'); }
+  async workOrders(token: string) { return json<ApiWorkOrder[]>(await this.get('/api/work-orders', { headers: this.auth(token) }), 'GET /api/work-orders'); }
   async alert(token: string, id: string) { return (await this.alerts(token)).find(a => a.id === id); }
   async workOrderOf(token: string, alertId: string) {
     return (await this.workOrders(token)).find(w => w.alertId === alertId && OPEN_WORK_ORDER.includes(w.status))
@@ -78,13 +95,13 @@ export class MaintaiApi {
   }
 
   async maintenanceBrief(token: string, workOrderId: string) {
-    const res = await this.ctx.get(`/api/work-orders/${workOrderId}/maintenance-brief`, { headers: this.auth(token) });
+    const res = await this.get(`/api/work-orders/${workOrderId}/maintenance-brief`, { headers: this.auth(token) });
     return res.ok() ? (await res.json()) as { status?: string; error?: string | null; recommendations?: { id: string; title: string; kind: string; referenceId: string }[] } : null;
   }
 
   // ---- Given: tạo cảnh báo thật qua hot path ----
   async ingest(machineId: string, values: Record<string, number> = HDF_VALUES) {
-    return this.ctx.post('/api/ingest', {
+    return this.post('/api/ingest', {
       headers: { 'X-API-Key': INGEST_KEY },
       data: { machineId, seq: nextSeq(), values },
     });
@@ -124,8 +141,8 @@ export class MaintaiApi {
   /** Given "trưởng ca đã giao việc": giao qua API, trả công việc vừa tạo. */
   async assign(token: string, alertId: string, area: string, assigneeId: number | null = null): Promise<ApiWorkOrder> {
     const items = await json<{ items: { id: string }[] }>(
-      await this.ctx.get(`/api/alerts/${alertId}/checklist`, { headers: this.auth(token) }), 'checklist');
-    return json<ApiWorkOrder>(await this.ctx.post(`/api/alerts/${alertId}/assign`, {
+      await this.get(`/api/alerts/${alertId}/checklist`, { headers: this.auth(token) }), 'checklist');
+    return json<ApiWorkOrder>(await this.post(`/api/alerts/${alertId}/assign`, {
       headers: this.auth(token),
       data: { area, title: `Kiểm tra và xử lý (${E2E_MARK})`, checklistIds: items.items.map(i => i.id), additionalInstructions: E2E_MARK, assigneeId },
     }), `giao ${alertId} cho ${area}`);
@@ -148,12 +165,12 @@ export class MaintaiApi {
       if (!wo) {
         wo = await this.assign(sup, alertId, 'Khu A');
       } else if (wo.area !== 'Khu A' || (wo.assigneeId !== null && wo.assigneeId !== techId)) {
-        wo = await json<ApiWorkOrder>(await this.ctx.post(`/api/work-orders/${wo.id}/reassign`, {
+        wo = await json<ApiWorkOrder>(await this.post(`/api/work-orders/${wo.id}/reassign`, {
           headers: this.auth(sup), data: { areaCode: 'A', assigneeId: null, note: CLEANUP_REASON },
         }), 'reassign');
       }
-      if (wo.status === 'Chờ tiếp nhận') await this.ctx.post(`/api/work-orders/${wo.id}/acknowledge`, { headers: this.auth(tech) });
-      await this.ctx.post(`/api/work-orders/${wo.id}/false-alert`, { headers: this.auth(tech), data: { reason: CLEANUP_REASON } });
+      if (wo.status === 'Chờ tiếp nhận') await this.post(`/api/work-orders/${wo.id}/acknowledge`, { headers: this.auth(tech) });
+      await this.post(`/api/work-orders/${wo.id}/false-alert`, { headers: this.auth(tech), data: { reason: CLEANUP_REASON } });
     } catch (e) {
       console.warn(`[e2e] không dọn được cảnh báo ${alertId}:`, e instanceof Error ? e.message : e);
     }

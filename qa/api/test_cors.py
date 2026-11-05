@@ -7,10 +7,9 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-import httpx
 import pytest
 
-from apikit import BASE, SUP_PASS, SUP_USER, bearer
+from apikit import BASE, SUP_PASS, SUP_USER, api_client, bearer
 
 EVIL = "http://evil.example.com"
 LOGIN = {"username": SUP_USER, "password": SUP_PASS}
@@ -29,7 +28,7 @@ def same_origin_bases() -> list[str]:
 @pytest.fixture(params=same_origin_bases())
 def origin_client(request):
     """Client gọi tới đúng origin mà nó tự xưng (same-origin, như trang FE do Nginx phục vụ)."""
-    with httpx.Client(base_url=request.param, timeout=15, headers={"Origin": request.param}) as c:
+    with api_client(request.param, headers={"Origin": request.param}) as c:
         yield c
 
 

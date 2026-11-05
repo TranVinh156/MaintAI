@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import uuid
 
-import httpx
 import pytest
 
-from apikit import BASE, SUP_PASS, SUP_USER, TECH2_PHONE, TECH_PHONE, reachable_error, tech_login
+from apikit import BASE, SUP_PASS, SUP_USER, TECH2_PHONE, TECH_PHONE, NginxRateLimitRetry, api_client, reachable_error, tech_login
 
 _why = reachable_error()
 if _why:
@@ -26,8 +25,13 @@ if _why:
 
 @pytest.fixture(scope="session")
 def client():
-    with httpx.Client(base_url=BASE, timeout=15, headers={"X-Trace-Id": str(uuid.uuid4())}) as c:
+    with api_client(BASE, headers={"X-Trace-Id": str(uuid.uuid4())}) as c:
         yield c
+
+
+def pytest_terminal_summary(terminalreporter):
+    if NginxRateLimitRetry.retries:
+        terminalreporter.write_line(f"[qa] nginx giới hạn tốc độ: đã gửi lại {NginxRateLimitRetry.retries} request (429)")
 
 
 @pytest.fixture(scope="session")

@@ -102,6 +102,7 @@ Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
 - Mỗi test tự dọn: cảnh báo được đưa về "cảnh báo sai" với lý do `E2E tự động: …`.
 - Mỗi spec dùng số điện thoại KTV riêng ([env.ts](../qa/e2e/support/env.ts)), vì backend chặn xin OTP lại trong 30 giây. `ktv.duc` chỉ dùng qua API để dọn dữ liệu.
 - Chạy tuần tự (`workers: 1`): dùng chung DB và giới hạn 30 r/s của nginx.
+- Client của `qa/api` (`api_client` trong [apikit.py](../qa/api/apikit.py)) và helper API của Playwright tự lùi lại rồi gửi lại khi **nginx** trả 429 (trang HTML). Bộ test bắn từ một IP, nhanh hơn người dùng thật, nên trên runner CI nó vượt giới hạn. 429 của backend (cooldown OTP, chống dò mã) là JSON và vẫn đến thẳng test. Giới hạn của nginx giữ nguyên như production.
 - Mọi trang bị theo dõi: lỗi JS không bắt được hoặc API trả 5xx làm test đỏ.
 - Token chỉ nằm trong bộ nhớ FE, nên mỗi vai trò đăng nhập qua màn hình; vai trò thứ hai mở bằng fixture `actor(name, device)`.
 
