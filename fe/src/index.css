@@ -1,0 +1,165 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens MaintAI.
+ * Quy tắc: component KHÔNG dùng mã màu thô (#xxx, rgb()). Mọi màu đi qua token dưới đây,
+ * dùng bằng utility Tailwind: bg-card, text-muted-foreground, border-border, bg-success-soft…
+ * Xem docs/component-guidelines.md.
+ */
+:root {
+  --radius: 1rem;
+
+  /* Bề mặt */
+  --background: #ffffff;
+  --foreground: #14140f;
+  --card: #fcfcf4; /* "paper" — nền panel, sidebar */
+  --card-foreground: #14140f;
+  --popover: #ffffff;
+  --popover-foreground: #14140f;
+
+  /* Hành động */
+  --primary: #beff50; /* lime thương hiệu */
+  --primary-foreground: #14140f;
+  --secondary: #f4f4ea;
+  --secondary-foreground: #14140f;
+  --accent: #f0f0e6; /* hover nhẹ */
+  --accent-foreground: #14140f;
+  --muted: #f5f5ec; /* header bảng, nền phụ */
+  --muted-foreground: #6e6e64;
+  --destructive: #d63b38;
+  --destructive-foreground: #ffffff;
+
+  /* Viền & focus */
+  --border: #e5e3d5;
+  --input: #e5e3d5;
+  --ring: #beff50;
+
+  /* Trạng thái nghiệp vụ (badge, dot, banner). *-soft = nền, không hậu tố = chữ/biểu tượng. */
+  --success: #267348;
+  --success-soft: #eaf3e6;
+  --success-border: #dce8ce;
+  --warning: #624700;
+  --warning-soft: #fff3a6; /* ~ rgba(255,235,80,.6) trên nền trắng */
+  --danger: #b72b2b;
+  --danger-soft: #ffe9e7;
+  --danger-border: #f0b5b0;
+  --info: #46643b;
+  --info-soft: #ebf1e7;
+  --neutral: #5f5f57;
+  --neutral-soft: #efefe9;
+
+  /* Màu chấm trạng thái thiết bị trên sơ đồ */
+  --machine-active: #beff50;
+  --machine-abnormal: #ff5050;
+  --machine-off: #bebebe;
+  --machine-degraded: #e0a100;
+  --machine-no-data: #b72b2b;
+
+  /* Sidebar (shadcn convention) */
+  --sidebar: #fcfcf4;
+  --sidebar-foreground: #48483f;
+  --sidebar-primary: #beff50;
+  --sidebar-primary-foreground: #14140f;
+  --sidebar-accent: #f0f0e6;
+  --sidebar-accent-foreground: #14140f;
+  --sidebar-border: #e5e3d5;
+  --sidebar-ring: #beff50;
+}
+
+@theme inline {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+
+  --color-machine-active: var(--machine-active);
+  --color-machine-abnormal: var(--machine-abnormal);
+  --color-machine-off: var(--machine-off);
+  --color-machine-degraded: var(--machine-degraded);
+  --color-machine-no-data: var(--machine-no-data);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Thang bo góc: sm 9px (input) · md 12px · lg 16px (khối con) · xl 20px · 2xl 22px (panel) */
+  --radius-sm: calc(var(--radius) - 7px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 6px);
+
+  --shadow-overlay: 0 18px 60px rgb(20 20 15 / 0.14);
+  --shadow-raised: 0 12px 40px rgb(20 20 15 / 0.045);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground min-h-screen min-w-[320px] font-sans;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    @apply bg-primary text-primary-foreground;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

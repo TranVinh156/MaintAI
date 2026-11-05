@@ -1,6 +1,16 @@
 # MaintAI Frontend
 
-Frontend React + TypeScript cho MaintAI, có bố cục thích ứng cho màn hình nhỏ. 
+Frontend React + TypeScript cho MaintAI, có bố cục thích ứng cho màn hình nhỏ. Giao diện dựng bằng **Tailwind CSS v4 + shadcn/ui** (Radix UI).
+
+## Giao diện & component
+
+Đọc [docs/component-guidelines.md](docs/component-guidelines.md) trước khi sửa UI. Tóm tắt:
+
+- Màu, bo góc, đổ bóng chỉ định nghĩa trong `src/index.css` (token) — không viết mã màu trong `.tsx`.
+- `src/components/ui/` — primitive shadcn (thêm bằng `npx shadcn@4.23.0 add <tên>`); biến thể mới thêm vào `cva`.
+- `src/components/common/` — component dùng chung của MaintAI (`StatusBadge`, `PageHeader`, `Field`…).
+- `src/features/<nghiệp vụ>/` — trang; đọc state qua `useWorkspace()` (`src/app/workspace.tsx`).
+- Nhãn/tone trạng thái nằm ở `src/lib/status.ts`; dữ liệu demo ở `src/mocks/demo-data.ts`.
 
 ## Chạy cục bộ
 
@@ -11,7 +21,7 @@ npm run dev
 
 Không cần backend để xem luồng mẫu. Chọn **Trưởng ca** và đăng nhập với giá trị bất kỳ ở hai ô tài khoản/mật khẩu. Với **Kỹ thuật viên**, nhập số điện thoại bất kỳ hợp lệ rồi dùng OTP `123456`. Dữ liệu mẫu chỉ nằm trong bộ nhớ của trình duyệt và được làm mới khi tải lại trang.
 
-Để nối backend, sao chép `.env.example` thành `.env.local`, đặt `VITE_API_BASE_URL`, rồi khởi động lại Vite. Khi biến này được đặt, màn hình đăng nhập gọi API thật và dữ liệu tải từ backend; lỗi tải sẽ hiện rõ thay vì trộn dữ liệu mẫu.
+Để nối backend, sao chép `.env.example` thành `.env.local`, đặt `VITE_API_BASE_URL`, rồi khởi động lại Vite. Giá trị `/` nghĩa là gọi cùng origin: Vite dev chuyển `/api` sang Nginx của `docker compose` (http://localhost:8080), còn bản build trong compose do chính Nginx phục vụ. Backend Java nằm ở [backend/](../backend/README.md). Khi biến này được đặt, màn hình đăng nhập gọi API thật và dữ liệu tải từ backend; lỗi tải sẽ hiện rõ thay vì trộn dữ liệu mẫu.
 
 ## Hợp đồng API hiện được dùng
 
@@ -33,7 +43,9 @@ Mọi endpoint dùng JSON. Sau đăng nhập, API trả `accessToken`; FE gửi 
 | POST | `/api/work-orders/:id/false-alert` | `{ "reason": string }` | `204` |
 | POST | `/api/work-orders/:id/recommendation-feedback` | `{ "items": [{ "recommendationId": string, "decision": "accepted" | "rejected" | null, "note": string }] }` | `204` |
 
-`Machine`, `Alert`, `WorkOrder` được khai báo trong `src/domain.ts`. Các trạng thái máy dùng `active | abnormal | off-hours`; trạng thái cảnh báo dùng `new | pending | acknowledged | closed | false-alarm | escalated`; trạng thái công việc hiển thị tiếng Việt như `Chờ tiếp nhận | Đang xử lý | Đã hoàn tất | Cảnh báo sai`.
+Ngoài bảng trên, FE dùng thêm `GET /api/alerts/:id/checklist` (mẫu checklist theo loại hỏng của cảnh báo, id dạng `check-N`) và `GET /api/events/stream?access_token=` (SSE: khi server báo có bản ghi, cảnh báo, công việc hay brief mới thì FE tải lại danh sách). Phản hồi khuyến nghị gửi đúng id của brief đã tải (`item-N`).
+
+`Machine`, `Alert`, `WorkOrder` được khai báo trong `src/domain.ts`. Các trạng thái máy dùng `active | abnormal | off-hours | degraded | no-data` (`degraded`: dữ liệu lỗi hoặc đang chạy Rule Engine dự phòng; `no-data`: trong ca nhưng không nhận dữ liệu. Không gộp vào `active` để máy có dữ liệu lỗi không hiện màu xanh); trạng thái cảnh báo dùng `new | pending | acknowledged | closed | false-alarm | escalated`; trạng thái công việc hiển thị tiếng Việt như `Chờ tiếp nhận | Đang xử lý | Đã hoàn tất | Cảnh báo sai`.
 
 ## Các luồng đã dựng
 

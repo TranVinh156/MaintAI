@@ -1,0 +1,33 @@
+name: QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["db/**", "backend/**", "ml/src/**", "qa/**", ".github/workflows/qa.yml"]
+
+jobs:
+  db-and-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: qa/requirements.txt
+      - name: Cài phụ thuộc QA
+        run: |
+          python -m venv qa/.venv
+          qa/.venv/bin/pip install -q -r qa/requirements.txt
+      - name: Kéo image PostgreSQL
+        run: docker pull postgres:16
+      - name: SQL suite + pytest (db, backend_unit)
+        run: bash qa/run_all.sh db backend_unit
+      - name: Báo cáo JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-reports
+          path: qa/reports/

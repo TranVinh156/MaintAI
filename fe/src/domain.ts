@@ -1,5 +1,6 @@
 export type Role = 'supervisor' | 'technician';
-export type MachineStatus = 'active' | 'abnormal' | 'off-hours';
+// degraded: dữ liệu lỗi / dự phòng bằng luật; no-data: trong ca mà không nhận dữ liệu (FR-08: không hiện màu xanh)
+export type MachineStatus = 'active' | 'abnormal' | 'off-hours' | 'degraded' | 'no-data';
 export type AlertStatus = 'new' | 'pending' | 'acknowledged' | 'closed' | 'false-alarm' | 'escalated';
 
 export interface SensorValues {
@@ -35,17 +36,287 @@ export interface Alert {
   note?: string;
 }
 
+export type WorkOrderStatus = 'Chờ tiếp nhận' | 'Đang xử lý' | 'Đã hoàn tất' | 'Cảnh báo sai' | 'Đã huỷ';
+export type Priority = 1 | 2 | 3;
+export type Criticality = 'A' | 'B' | 'C';
+
 export interface WorkOrder {
   id: string;
-  alertId: string;
+  /** null với công việc tạo thủ công hoặc sinh từ kế hoạch PM. */
+  alertId: string | null;
   machineId: string;
   area: string;
   title: string;
-  status: 'Chờ tiếp nhận' | 'Đang xử lý' | 'Đã hoàn tất' | 'Cảnh báo sai';
+  status: WorkOrderStatus;
   checklist: { id: string; label: string; completed: boolean }[];
   additionalInstructions?: string;
   result?: string;
   createdAt: string;
+  // Phân hệ quản lý (backend V005/V006). Tuỳ chọn để dữ liệu mẫu cũ vẫn hợp lệ.
+  origin?: 'ALERT' | 'PM' | 'MANUAL';
+  assignee?: string | null;
+  /** Có giá trị khi "Chờ tiếp nhận" = giao đích danh, chỉ người này tiếp nhận được. */
+  assigneeId?: number | null;
+  priority?: Priority;
+  dueAtIso?: string | null;
+  acceptedAtIso?: string | null;
+  createdAtIso?: string;
+  completedAtIso?: string | null;
+  areaCode?: string;
+  machineName?: string | null;
+  machineCriticality?: Criticality;
+  createdBy?: string;
+  pmDueOn?: string | null;
+  requiredSkills?: SkillRef[];
+}
+
+// ---------------------------------------------------------------- phân hệ quản lý
+
+export type BackendRole = 'technician' | 'shift_lead' | 'production_manager' | 'ml_engineer' | 'admin';
+
+export interface SkillRef { code: string; name: string; isSafetyCert: boolean }
+
+export interface UserSkill extends SkillRef {
+  certifiedOn: string;
+  expiresOn: string | null;
+  valid: boolean;
+  expiringSoon: boolean;
+}
+
+export interface Skill extends SkillRef {
+  failureType: string | null;
+  validityMonths: number | null;
+  retired: boolean;
+  validHolders: number;
+}
+
+export interface StaffUser {
+  id: number;
+  username: string | null;
+  fullName: string;
+  role: BackendRole;
+  roleName: string;
+  areaCode: string | null;
+  area: string | null;
+  phone: string | null;
+  email: string | null;
+  employeeCode: string | null;
+  jobTitle: string | null;
+  isActive: boolean;
+  createdAt: string;
+  hasPassword: boolean;
+  openWorkOrders: number;
+  skills: UserSkill[];
+}
+
+export interface StaffInput {
+  username?: string | null;
+  fullName: string;
+  role: BackendRole;
+  areaCode?: string | null;
+  phone?: string | null;
+  password?: string | null;
+  employeeCode?: string | null;
+  email?: string | null;
+  jobTitle?: string | null;
+}
+
+export interface SkillGrant { code: string; certifiedOn: string; expiresOn: string | null }
+
+export interface Area { id: number; code: string; name: string; machineCount: number }
+
+export interface AdminMachine {
+  id: number;
+  code: string;
+  areaCode: string;
+  area: string;
+  machineType: 'L' | 'M' | 'H';
+  commissionedOn: string | null;
+  decommissionedOn: string | null;
+  /** Mã trạng thái backend: NORMAL | WATCH | AT_RISK | DEGRADED | UNKNOWN | STALE. */
+  status: string;
+  statusChangedAt: string;
+  name: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  serialNo: string | null;
+  locationNote: string | null;
+  notes: string | null;
+  criticality: Criticality;
+  openAlerts: number;
+  openWorkOrders: number;
+}
+
+export interface MachineInput {
+  code?: string;
+  areaCode: string;
+  machineType: 'L' | 'M' | 'H';
+  commissionedOn?: string | null;
+  name?: string;
+  manufacturer?: string;
+  model?: string;
+  serialNo?: string;
+  locationNote?: string;
+  notes?: string;
+  criticality: Criticality;
+}
+
+export interface PmPlan {
+  id: number;
+  machineId: string;
+  templateCode: string;
+  title: string;
+  intervalDays: number;
+  startsOn: string;
+  nextDueOn: string | null;
+  retiredAt: string | null;
+}
+
+export interface MachineProfile extends AdminMachine {
+  workOrders: { id: string; title: string; status: string; origin: string; priority: Priority; createdAt: string; completedAt: string | null; assignee: string | null }[];
+  alerts: { id: string; kind: string; status: string; failureType: string | null; openedAt: string; peakRisk: number | null }[];
+  pmPlans: PmPlan[];
+  statusHistory: { from: string | null; to: string; reason: string; at: string }[];
+}
+
+export interface ChecklistTemplate {
+  id: number;
+  code: string;
+  title: string;
+  failureType: string | null;
+  items: { id: number; ordinal: number; label: string }[];
+  requiredSkills: SkillRef[];
+}
+
+export interface ShiftDefinition { id: number; code: string; name: string; startTime: string; endTime: string; retired: boolean }
+
+export type ShiftStatus = 'PLANNED' | 'ACTIVE' | 'ENDED';
+
+export interface ShiftMember { userId: number; name: string; role: 'LEAD' | 'TECH'; employeeCode: string | null; absent: boolean }
+
+export interface HandoverItem { type: 'alert' | 'work_order'; id: string; machine: string; status: string; label: string }
+
+export interface Handover {
+  note: string;
+  openItems: HandoverItem[];
+  createdAt: string;
+  handedBy: string;
+  receivedBy: string | null;
+}
+
+export interface Shift {
+  id: number;
+  areaCode: string;
+  area: string;
+  date: string;
+  shiftCode: string;
+  shiftName: string;
+  startTime: string;
+  endTime: string;
+  startsAt: string;
+  endsAt: string;
+  status: ShiftStatus;
+  handedOver: boolean;
+  members: ShiftMember[];
+  handover?: Handover | null;
+}
+
+export interface CurrentShift {
+  areaCode: string;
+  area: string;
+  shift: Omit<Shift, 'members'> | null;
+  onDuty: { userId: number; name: string; role: 'LEAD' | 'TECH' }[];
+  openAlerts: number;
+  openWorkOrders: number;
+  nextShift: { date: string; shiftName: string; startsAt: string } | null;
+}
+
+export type AbsenceReason = 'LEAVE' | 'SICK' | 'TRAINING' | 'OTHER';
+
+export interface Absence {
+  id: number;
+  userId: number;
+  name: string;
+  areaCode: string | null;
+  area: string | null;
+  startsOn: string;
+  endsOn: string;
+  reason: AbsenceReason;
+  note: string | null;
+  createdBy: string;
+}
+
+export interface Candidate {
+  userId: number;
+  name: string;
+  areaCode: string | null;
+  area: string | null;
+  sameArea: boolean;
+  onDuty: boolean;
+  absentToday: boolean;
+  /** Chứng chỉ bắt buộc còn thiếu / hết hạn. Khác rỗng => DB chặn giao đích danh và tiếp nhận. */
+  missing: string[];
+  matchesFailureType: boolean;
+  openWorkOrders: number;
+  qualified: boolean;
+}
+
+export interface CandidateList { requiredSkills: { code: string; name: string }[]; candidates: Candidate[] }
+
+export interface WorkOrderEvent {
+  type: 'CREATED' | 'ASSIGNED' | 'STATUS';
+  from: string | null;
+  to: string;
+  fromLabel: string | null;
+  toLabel: string;
+  area: string;
+  assignee: string | null;
+  actor: string;
+  note: string | null;
+  at: string;
+}
+
+export interface LaborEntry { id: number; user: string; startedAt: string; endedAt: string; minutes: number; note: string | null }
+
+export interface PartUsage { partId: number; sku: string; name: string; unit: string; quantity: number; actor: string; note: string | null; createdAt: string }
+
+export interface SparePart { id: number; sku: string; name: string; unit: string; minStock: number; onHand: number; belowMin: boolean }
+
+export interface CreateWorkOrderInput {
+  machineId: string;
+  title: string;
+  instructions?: string;
+  priority: Priority;
+  dueAt?: string | null;
+  areaCode?: string;
+  assigneeId?: number | null;
+  templateCode?: string | null;
+  items?: string[];
+}
+
+export interface ShiftReportRow {
+  shiftId: number;
+  date: string;
+  areaCode: string;
+  area: string;
+  shiftCode: string;
+  shiftName: string;
+  startsAt: string;
+  endsAt: string;
+  lead: string | null;
+  technicians: number;
+  alertsOpened: number;
+  workOrdersCreated: number;
+  workOrdersClosed: number;
+  mttaMinutes: number | null;
+  mttrMinutes: number | null;
+  laborMinutes: number;
+  handedOver: boolean;
+}
+
+export interface ShiftReport {
+  totals: { alertsOpened: number; workOrdersCreated: number; workOrdersClosed: number; overdueOpen: number; mttaMinutes: number | null; mttrMinutes: number | null };
+  shifts: ShiftReportRow[];
 }
 
 export interface MaintenanceReference {

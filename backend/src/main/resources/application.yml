@@ -1,0 +1,96 @@
+# Một jar, bốn vai trò (Spring profile):
+#   api        Server (mặc định): REST + SSE + health checker        -> DB role maintai_api
+#   worker     Worker & RAG + LLM + Guard, đọc Outbox                -> DB role maintai_worker
+#   simulator  Sensor simulator, gửi tới Nginx bằng API key           -> không cần DB
+#   seed       Sinh lịch sử mock qua hot path thật rồi thoát          -> DB role maintai_api
+spring:
+  application.name: maintai
+  profiles.default: api
+  main.banner-mode: "off"
+  jackson:
+    # Giữ null tường minh: FE kiểm tra `riskScore === null` (hợp đồng fe/src/domain.ts).
+    serialization.write-dates-as-timestamps: false
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5434/maintai}
+    username: ${DATABASE_USER:maintai_api_login}
+    password: ${DATABASE_PASSWORD:}
+    hikari.maximum-pool-size: ${DB_POOL_MAX:10}
+  mvc.async.request-timeout: -1
+
+server:
+  port: ${PORT:8000}
+  forward-headers-strategy: framework   # tin X-Forwarded-* từ Nginx (cổng vào duy nhất)
+  error:            # không bao giờ lộ chi tiết nội bộ trong body lỗi mặc định
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: never
+
+maintai:
+  app-env: ${APP_ENV:production}
+  session-secret: ${SESSION_SECRET:}
+  session-ttl-seconds: ${SESSION_TTL_S:43200}
+  otp-dev-code: ${OTP_DEV_CODE:}
+  otp-ttl-seconds: ${OTP_TTL_S:300}
+  otp-max-attempts: ${OTP_MAX_ATTEMPTS:5}
+  inference-mode: ${INFERENCE_MODE:http}
+  ml-url: ${ML_URL:http://localhost:8001}
+  ml-timeout-ms: ${ML_TIMEOUT_MS:1500}
+  ingest-paused: ${INGEST_PAUSED:false}
+  watchdog-enabled: ${WATCHDOG_ENABLED:true}
+  watchdog-interval-seconds: ${WATCHDOG_INTERVAL_S:60}
+  stale-after-seconds: ${STALE_AFTER_S:1500}
+  alert-auto-escalate: ${ALERT_AUTO_ESCALATE:false}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+  ai4i-path: ${SIM_DATA_PATH:../ml/data/ai4i2020.csv}
+  worker:
+    poll-seconds: ${OUTBOX_POLL_S:5}
+    lock-timeout-seconds: ${OUTBOX_LOCK_TIMEOUT_S:120}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:3}
+    copilot-enabled: ${COPILOT_ENABLED:true}
+  llm:
+    provider: ${LLM_PROVIDER:offline}
+    model: ${LLM_MODEL:claude-opus-5-5}
+    timeout-seconds: ${LLM_TIMEOUT_S:60}
+    base-url: ${LOCAL_LLM_BASE_URL:}
+    local-model: ${LOCAL_LLM_MODEL:}
+    api-key: ${VLLM_API_KEY:}
+  simulator:
+    api-url: ${SIM_API_URL:http://localhost:8080}
+    api-key: ${SIM_API_KEY:mk_ingest_demo_7f3a9c2e5b1d4f60}
+    interval-seconds: ${SIM_INTERVAL_S:600}
+    failure-rate: ${SIM_FAILURE_RATE:0.02}
+    fault-rate: ${SIM_FAULT_RATE:0.01}
+    machines: ${SIM_MACHINES:}
+    seed: ${SIM_SEED:7}
+  seed:
+    hours: ${SEED_HOURS:2}
+    force: ${SEED_FORCE:false}
+
+logging.level:
+  com.maintai: INFO
+
+---
+spring.config.activate.on-profile: worker
+spring:
+  main.web-application-type: none
+  datasource:
+    url: ${WORKER_DATABASE_URL:jdbc:postgresql://localhost:5434/maintai}
+    username: ${WORKER_DATABASE_USER:maintai_worker_login}
+    password: ${WORKER_DATABASE_PASSWORD:}
+    hikari.maximum-pool-size: 3
+
+---
+spring.config.activate.on-profile: simulator
+spring:
+  main.web-application-type: none
+  autoconfigure.exclude:
+    - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+    - org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration
+    - org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration
+
+---
+spring.config.activate.on-profile: seed
+spring:
+  main.web-application-type: none

@@ -1,0 +1,8 @@
+pytest>=8
+httpx>=0.27
+psycopg[binary]>=3.2
+# để import backend/app (unit test) và ml/src (đối chiếu luật)
+fastapi>=0.110
+psycopg2-binary>=2.9
+pandas>=2.0
+numpy>=1.26

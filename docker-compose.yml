@@ -1,0 +1,138 @@
+# MaintAI — triển khai một máy theo hình 1 của docs/Thiết-kế-kiến-trúc.pdf
+#
+#   sensor (simulator) ─▶ NGINX ─▶ SERVER (api, Spring Boot) ─▶ ML Component (ml, Python)
+#                           ▲          │  ▲
+#   thiết bị (FE) ◀─────────┘ (SSE)    ▼  │
+#                                   DATABASE ──▶ OUTBOX ──▶ WORKER & RAG ──▶ LLM ──▶ GUARD ──▶ DATABASE
+#
+# Chạy:   cp .env.example .env && docker compose up -d --build
+# Mở:     http://localhost:8080   (trưởng ca: truongca.a / maintai123 — KTV: 0900000001 / OTP 123456)
+name: maintai
+
+x-backend: &backend
+  build: ./backend
+  image: maintai-backend:latest   # một image, bốn vai trò (SPRING_PROFILES_ACTIVE)
+  restart: unless-stopped
+  volumes:
+    - ./ml/data:/data:ro
+  environment: &backend-env
+    APP_ENV: ${APP_ENV:-dev}
+    DATABASE_URL: jdbc:postgresql://db:5432/maintai
+    DATABASE_USER: maintai_api_login
+    DATABASE_PASSWORD: ${API_DB_PASSWORD}
+    SESSION_SECRET: ${SESSION_SECRET}
+    OTP_DEV_CODE: ${OTP_DEV_CODE:-}
+    ML_URL: http://ml:8001
+    INFERENCE_MODE: ${INFERENCE_MODE:-http}
+    INGEST_PAUSED: ${INGEST_PAUSED:-false}
+    ALERT_AUTO_ESCALATE: ${ALERT_AUTO_ESCALATE:-false}
+    SIM_DATA_PATH: /data/ai4i2020.csv
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: maintai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5434}:5432"   # chỉ để dev/test kết nối từ máy host
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U postgres -d maintai -tAc 'select 1'"]
+      interval: 3s
+      retries: 30
+
+  migrate:   # vai trò chủ sở hữu DB: migrations, seed danh mục, tài khoản đăng nhập DB
+    image: postgres:16
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: maintai
+      API_DB_PASSWORD: ${API_DB_PASSWORD}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD}
+      SEED_DEMO: ${SEED_DEMO:-true}
+    volumes:
+      - ./db:/db:ro
+      - ./deploy/migrate.sh:/migrate.sh:ro
+    entrypoint: ["bash", "/migrate.sh"]
+    restart: "no"
+
+  ml:        # ML Component: bọc ml/src/predict.py (model scikit-learn)
+    build: ./ml
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      retries: 30
+
+  api:       # Server (monolith): REST + SSE + health checker
+    <<: *backend
+    environment:
+      <<: *backend-env
+      SPRING_PROFILES_ACTIVE: api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      ml: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /api/health HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"]
+      interval: 5s
+      retries: 40
+      start_period: 20s
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"   # truy cập trực tiếp khi dev; người dùng đi qua nginx
+
+  worker:    # Worker & RAG + LLM + Guard, đọc Outbox. Khoá LLM chỉ nạp ở đây (.env.worker)
+    <<: *backend
+    env_file:
+      - path: .env.worker
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      WORKER_DATABASE_URL: jdbc:postgresql://db:5432/maintai
+      WORKER_DATABASE_USER: maintai_worker_login
+      WORKER_DATABASE_PASSWORD: ${WORKER_DB_PASSWORD}
+      COPILOT_ENABLED: ${COPILOT_ENABLED:-true}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  seed:      # lịch sử mock qua hot path thật; bỏ qua nếu DB đã có dữ liệu cảm biến
+    <<: *backend
+    restart: "no"
+    environment:
+      <<: *backend-env
+      SPRING_PROFILES_ACTIVE: seed
+      SEED_HOURS: ${SEED_HOURS:-2}
+    depends_on:
+      api: { condition: service_healthy }
+
+  simulator: # Sensor simulator, gửi qua Nginx bằng API key như thiết bị thật
+    <<: *backend
+    environment:
+      SPRING_PROFILES_ACTIVE: simulator
+      SIM_API_URL: http://nginx
+      SIM_API_KEY: ${SIM_API_KEY}
+      SIM_INTERVAL_S: ${SIM_INTERVAL_S:-600}
+      SIM_FAILURE_RATE: ${SIM_FAILURE_RATE:-0.02}
+      SIM_FAULT_RATE: ${SIM_FAULT_RATE:-0.01}
+      SIM_DATA_PATH: /data/ai4i2020.csv
+    depends_on:
+      nginx: { condition: service_started }
+      seed: { condition: service_completed_successfully }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+
+volumes:
+  pgdata:

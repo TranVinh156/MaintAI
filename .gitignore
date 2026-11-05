@@ -1,0 +1,7 @@
+.env
+.env.worker
+**/target/
+**/__pycache__/
+*.pyc
+qa/reports/
+docs/~$*

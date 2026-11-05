@@ -1,0 +1,125 @@
+package com.maintai.worker;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * LLM tự host sau API kiểu OpenAI (vLLM) — LLM_PROVIDER=openai_compat.
+ * Cấu hình: LOCAL_LLM_BASE_URL (vd. http://host/v1), LOCAL_LLM_MODEL, VLLM_API_KEY — chỉ nạp ở container worker.
+ *
+ * <p>Ép đầu ra theo JSON schema của {@link Llm.Brief} bằng {@code response_format: json_schema} (guided decoding
+ * của vLLM) và tắt khối suy luận của Qwen3 ({@code enable_thinking: false}). Vẫn bóc {@code <think>} và rào ```json
+ * phòng khi server bỏ qua hai tuỳ chọn đó. Nội dung sinh ra luôn đi qua {@link Guard}.
+ */
+public class OpenAiCompatLlm implements Llm {
+    static final Map<String, Object> ITEM_SCHEMA = Map.of(
+            "type", "object",
+            "properties", Map.of("title", Map.of("type", "string"), "body", Map.of("type", "string"),
+                    "citations", Map.of("type", "array", "items", Map.of("type", "string"))),
+            "required", List.of("title", "body", "citations"),
+            "additionalProperties", false);
+    static final Map<String, Object> OUTPUT_SCHEMA = Map.of(
+            "type", "object",
+            "properties", Map.of("summary", Map.of("type", "string"),
+                    "steps", Map.of("type", "array", "items", ITEM_SCHEMA),
+                    "uncertainties", Map.of("type", "array", "items", ITEM_SCHEMA)),
+            "required", List.of("summary", "steps", "uncertainties"),
+            "additionalProperties", false);
+
+    private final String chatUrl;
+    private final String model;
+    private final String apiKey;
+    private final Duration timeout;
+    private final ObjectMapper json = new ObjectMapper();
+    private final HttpClient http;
+
+    public OpenAiCompatLlm(String baseUrl, String model, String apiKey, int timeoutSeconds) {
+        if (baseUrl == null || baseUrl.isBlank() || model == null || model.isBlank()) {
+            throw new IllegalArgumentException("LLM_PROVIDER=openai_compat cần LOCAL_LLM_BASE_URL và LOCAL_LLM_MODEL");
+        }
+        this.chatUrl = baseUrl.replaceAll("/+$", "") + "/chat/completions";
+        this.model = model;
+        this.apiKey = apiKey;
+        this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    }
+
+    @Override
+    public String provider() {
+        return "openai_compat";
+    }
+
+    @Override
+    public String model() {
+        return model;
+    }
+
+    @Override
+    public Output generate(Context ctx, List<Retrieval.Hit> hits) throws LlmException {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model);
+        body.put("temperature", 0.2);
+        body.put("max_tokens", 2000); // max_model_len của server là 10 000 token; prompt (5 đoạn) khoảng 2 000
+        body.put("messages", List.of(Map.of("role", "system", "content", SYSTEM_PROMPT),
+                Map.of("role", "user", "content", Llm.userPrompt(ctx, hits))));
+        body.put("response_format", Map.of("type", "json_schema",
+                "json_schema", Map.of("name", "maintenance_brief", "strict", true, "schema", OUTPUT_SCHEMA)));
+        body.put("chat_template_kwargs", Map.of("enable_thinking", false));
+
+        HttpResponse<String> resp;
+        try {
+            HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(chatUrl)).timeout(timeout)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body)));
+            if (apiKey != null && !apiKey.isBlank()) {
+                req.header("Authorization", "Bearer " + apiKey);
+            }
+            resp = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new LlmException("bị ngắt", e);
+        } catch (Exception e) {
+            throw new LlmException("không gọi được LLM: " + e.getClass().getSimpleName(), e);
+        }
+        if (resp.statusCode() != 200) {
+            // Không đưa body lỗi vào thông điệp: có thể chứa chi tiết nội bộ của server LLM.
+            throw new LlmException("LLM HTTP " + resp.statusCode(), null);
+        }
+        try {
+            JsonNode root = json.readTree(resp.body());
+            JsonNode choice = root.path("choices").path(0);
+            String finish = choice.path("finish_reason").asText("");
+            if ("length".equals(finish)) {
+                throw new LlmException("LLM bị cắt do max_tokens", null);
+            }
+            Brief brief = json.readValue(extractJson(choice.path("message").path("content").asText("")), Brief.class);
+            JsonNode usage = root.path("usage");
+            return new Output(brief, provider(), model,
+                    usage.has("prompt_tokens") ? usage.get("prompt_tokens").asLong() : null,
+                    usage.has("completion_tokens") ? usage.get("completion_tokens").asLong() : null);
+        } catch (LlmException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new LlmException("LLM trả JSON không hợp lệ", e);
+        }
+    }
+
+    /** Bỏ khối suy luận và rào markdown, lấy đối tượng JSON ngoài cùng. */
+    static String extractJson(String content) throws LlmException {
+        String c = content.replaceAll("(?s)<think>.*?</think>", "").trim();
+        int start = c.indexOf('{');
+        int end = c.lastIndexOf('}');
+        if (start < 0 || end <= start) {
+            throw new LlmException("LLM không trả đối tượng JSON", null);
+        }
+        return c.substring(start, end + 1);
+    }
+}
