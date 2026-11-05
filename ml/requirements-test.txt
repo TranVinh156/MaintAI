@@ -1,0 +1,4 @@
+# Môi trường chạy test của ML: giống image dịch vụ (requirements-serve.txt) cộng công cụ train và test.
+-r requirements.txt
+-r requirements-serve.txt
+httpx>=0.27   # TestClient của FastAPI

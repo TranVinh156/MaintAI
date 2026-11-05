@@ -21,7 +21,7 @@ Tài liệu này mô tả các bậc kiểm thử từ Unit đến System Accept
 | **Frontend** (`fe/`) | ✅ `src/lib/*.test.ts`, `src/api.api.test.ts` | ✅ `components/**`, `features/**/*.test.tsx` | ✅ `src/test/flows/` | ✅ một phần (`api.api.test.ts`) | ✅ `qa/e2e` (Playwright) |
 | **Backend** (`backend/`) | ✅ `*Test.java` | ✅ `*ComponentTest.java` | ✅ `*IT.java` | ✅ `MlClientComponentTest`, `IngestEnvelopeTest` | ✅ `qa/api` + `qa/e2e` (CI job `e2e`) |
 | **DB** (`db/`) | ✅ `db/tests/*.sql` | ✅ `qa/db` | — | — | — |
-| **ML** (`ml/`) | ✅ `ml/tests` (chưa vào CI) | ⬜ `serve.py` | — | ⬜ | — |
+| **ML** (`ml/`) | ✅ `test_pipeline.py`, `test_data_quality.py`, `test_ml.py` | ✅ `test_serve.py` (`TestClient`) | — | ✅ `test_serve.py::TestPredictContract` | — |
 | **Nginx / deploy** | — | — | ✅ IT chạy chính `deploy/migrate.sh` | — | ✅ `qa/api/test_cors.py` |
 
 ✅ đã có · ⬜ việc tiếp theo
@@ -75,7 +75,23 @@ Ngưỡng coverage dòng của unit và IT gộp lại nằm ở `coverage.line.
 ## 5. DB, ML
 
 - DB: `bash qa/run_all.sh db` (xem [qa/README.md](../qa/README.md)).
-- ML: `cd ml && python -m pytest tests`.
+- ML: `cd ml && pip install -r requirements-test.txt && python -m pytest tests`, khoảng 30 giây. CI chạy ở job `ml-tests`.
+
+Test ML chia theo loại kiểm thử:
+
+| File | Nội dung |
+|---|---|
+| `test_pipeline.py` | Unit: đặc trưng so với giá trị tính tay, không sửa input, thứ tự cột khớp model card; chọn ngưỡng trên dữ liệu đồ chơi biết trước đáp án; scikit-learn đang cài và trong requirements khớp bản đã train |
+| `test_data_quality.py` | Schema, khoảng vật lý, tỉ lệ hỏng, phân tầng của protocol chia, biên của khoảng hợp lệ; **truy vết nguồn gốc**: tính lại `model_version` từ file dữ liệu, đỏ nếu dữ liệu bị đổi mà không train lại |
+| `test_model_quality.py` | **Cổng chất lượng**: Recall ≥ 0,85 và Precision ≥ 0,50 trên test, báo cáo `evaluation.json` phải khớp mô hình và policy hiện có (tính lại confusion matrix). Baseline: hơn Logistic Regression, và chỉ ML đạt cả hai mục tiêu. Slice theo loại máy và loại lỗi. Behavioral: MFT với luật vật lý, invariance với nhiễu cảm biến và mã định danh, directional với độ mòn dao |
+| `test_serve.py` | Component và contract của `serve.py`: `/health`, `/predict` đúng các trường `MlClient` đọc, dữ liệu lỗi luôn `UNRELIABLE`, giải thích top 3, p95 latency |
+| `test_ml.py` | Rò rỉ, protocol, luật, policy, tái lập (train lại một lần, khoảng 20 giây) |
+
+Quy ước riêng cho ML:
+- **Không chỉnh mô hình hay ngưỡng theo kết quả test.** Test chỉ đọc tập test để kiểm; chỉnh theo nó làm kết quả lạc quan giả.
+- **Invariant đo bằng tỉ lệ vi phạm**, không đòi tuyệt đối. Ngưỡng ở đầu `test_model_quality.py` đặt theo số đo của mô hình hiện tại; đổi ngưỡng phải ghi lý do.
+- **Slice dưới 20 ca hỏng chỉ ghi cảnh báo**, không chặn, vì recall dao động quá mạnh. Xem cảnh báo bằng `-rw`.
+- Train lại mô hình thì chạy lại `python -m src.evaluate` để cập nhật `reports/evaluation.json`, nếu không cổng chất lượng sẽ đỏ.
 
 ## 6. System (Bậc 5) và System Acceptance (Bậc 6): Playwright trên docker compose
 
@@ -115,7 +131,7 @@ Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
 
 ## 8. Việc tiếp theo
 
-1. ML: test `serve.py` qua `TestClient` (Bậc 2) và cổng chất lượng model đọc `ml/reports/evaluation.json`; đưa `ml/tests` vào CI.
+1. ML: đã xong phần cổng chất lượng và `serve.py`. Còn lại: kiểm tra drift phân phối risk score trên dữ liệu simulator, và nâng directional test thành cổng chặt hơn sau khi nhóm quyết định có ràng buộc đơn điệu cho mô hình hay không.
 2. Worker: IT cho `OutboxWorker` với LLM offline (outbox → brief → Guard).
 3. Bậc 6 mở rộng: phân ca và bàn giao ca, chứng chỉ an toàn chặn giao việc (D2, `MA423`), nghỉ phép, công việc thủ công / PM, báo cáo ca.
 4. Bậc 5 phi chức năng: hiệu năng ingest (k6 hoặc Locust qua nginx), quét bảo mật (ZAP baseline) trên stack E2E.
