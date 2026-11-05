@@ -116,7 +116,7 @@ def check_work_order(w) -> list[str]:
     wid = s.field("id", str)
     if isinstance(wid, str) and not wid.startswith("CV-"):
         s.errors.append(f"{s.name}.id không theo mẫu CV-xxxx")
-    s.field("alertId", str)
+    s.field("alertId", str, nullable=True)   # null với việc thủ công / PM (domain.ts: string | null)
     s.field("machineId", str)
     s.field("area", str)
     s.field("title", str)
@@ -154,8 +154,11 @@ def check_brief(b) -> list[str]:
         rs = Shape(f"recommendations[{i}]", r)
         for k in ("id", "title", "body", "referenceId"):
             rs.field(k, str)
-        # Mục "điều chưa chắc chắn" không có trích dẫn: referenceId rỗng hợp lệ (FE kiểm reference&&).
-        if isinstance(r, dict) and r.get("kind") == "UNCERTAINTY" and r.get("referenceId") == "":
+        # referenceId rỗng hợp lệ (FE kiểm reference&&) khi: mục "điều chưa chắc chắn", hoặc brief dự phòng
+        # STATIC_FALLBACK (checklist chuẩn, không có nội dung LLM nên không có trích dẫn). Mục SAFETY luôn phải có nguồn.
+        no_citation_ok = isinstance(r, dict) and r.get("referenceId") == "" and r.get("kind") != "SAFETY" and (
+            r.get("kind") == "UNCERTAINTY" or (isinstance(b, dict) and b.get("kind") == "STATIC_FALLBACK"))
+        if no_citation_ok:
             pass
         elif isinstance(r, dict) and r.get("referenceId") not in ref_ids:
             rs.errors.append(f"referenceId={r.get('referenceId')!r} không có trong references (trích dẫn treo)")

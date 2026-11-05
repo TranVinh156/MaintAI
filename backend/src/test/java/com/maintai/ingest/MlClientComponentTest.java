@@ -20,6 +20,11 @@ import org.junit.jupiter.api.Test;
 @Tag("component")
 class MlClientComponentTest {
     static final ObjectMapper JSON = new ObjectMapper();
+    /**
+     * Đủ rộng cho request đầu tiên trên runner CI chậm (khởi tạo HttpClient, JIT), vẫn ngắn hơn hẳn
+     * độ trễ của slowModelTimesOut. 400 ms từng làm test đầu tiên của lớp hết giờ ngẫu nhiên.
+     */
+    static final long TIMEOUT_MS = 2_000;
     static StubHttpServer ml;
     MlClient client;
 
@@ -30,8 +35,11 @@ class MlClientComponentTest {
              "errors":[]}""";
 
     @BeforeAll
-    static void start() {
+    static void start() throws Exception {
         ml = new StubHttpServer();
+        // Làm nóng đường HTTP một lần để thời gian khởi động lạnh không rơi vào test nào.
+        ml.respond(200, OK);
+        new MlClient(TestProps.defaults().mlUrl(ml.url()).mlTimeoutMs(30_000).build(), JSON).predict(Map.of(), false);
     }
 
     @AfterAll
@@ -42,7 +50,7 @@ class MlClientComponentTest {
     @BeforeEach
     void setUp() {
         ml.reset();
-        client = new MlClient(TestProps.defaults().mlUrl(ml.url()).mlTimeoutMs(400).build(), JSON);
+        client = new MlClient(TestProps.defaults().mlUrl(ml.url()).mlTimeoutMs(TIMEOUT_MS).build(), JSON);
     }
 
     @Test
@@ -89,7 +97,7 @@ class MlClientComponentTest {
 
     @Test
     void slowModelTimesOut() {
-        ml.respond(200, OK).delay(1500);
+        ml.respond(200, OK).delay(TIMEOUT_MS * 3);
         assertThatThrownBy(() -> client.predict(Map.of(), false)).isInstanceOf(MlClient.MlUnavailable.class);
     }
 

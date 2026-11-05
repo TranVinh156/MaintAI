@@ -1,0 +1,11 @@
+# Lớp phủ cho stack E2E (qa/e2e/run.sh): ghép sau docker-compose.yml ở gốc repo.
+# Mục tiêu: dữ liệu tất định và không gọi mạng ngoài.
+services:
+  worker:
+    environment:
+      LLM_PROVIDER: offline        # brief sinh tất định từ đoạn truy xuất; không dùng khoá trong .env.worker
+  simulator:
+    environment:
+      SIM_INTERVAL_S: "3600"       # simulator vẫn chạy (kiểm đường ingest qua nginx) nhưng không làm đầy cảnh báo
+      SIM_FAILURE_RATE: "0"
+      SIM_FAULT_RATE: "0"

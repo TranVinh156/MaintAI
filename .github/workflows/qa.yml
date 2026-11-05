@@ -5,12 +5,18 @@ name: QA
 #   Bậc 1 unit     fe-tests: vitest            backend-tests: JUnit *Test           db-and-unit: SQL suite
 #   Bậc 2 component fe-tests: RTL + MSW        backend-tests: @WebMvcTest, ML giả  db-and-unit: qa/db
 #   Bậc 3 tích hợp fe-tests: src/test/flows    backend-tests: *IT + Testcontainers
-#   Bậc 5–6 (system, acceptance) chạy trên docker compose: chưa đưa vào CI.
+#   Bậc 5 system   e2e: qa/api (black-box HTTP) + Playwright project "system", trên docker compose qua nginx
+#   Bậc 6 acceptance e2e: Playwright project "acceptance" (kịch bản Given/When/Then theo vai trò)
+#   Job e2e chạy khi push main, hằng đêm và khi chạy tay; PR chỉ chạy nếu gắn nhãn "e2e".
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 18 * * *"   # 01:00 giờ Việt Nam
+  workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: ["db/**", "deploy/**", "backend/**", "fe/**", "ml/src/**", "ml/data/**", "qa/**", ".github/workflows/qa.yml"]
 
 concurrency:
@@ -98,3 +104,50 @@ jobs:
         with:
           name: qa-reports
           path: qa/reports/
+
+  e2e:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      E2E_KEEP: "1"                        # giữ stack cho bước qa/api; bước cuối tự dỡ
+      QA_API_BASE_URL: http://localhost:8090
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: qa/e2e/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: qa/requirements.txt
+      - name: Cài Playwright và phụ thuộc QA
+        run: |
+          (cd qa/e2e && npm ci && npx playwright install --with-deps chromium && npm run typecheck)
+          python -m venv qa/.venv && qa/.venv/bin/pip install -q -r qa/requirements.txt
+      - name: Bậc 5–6 — dựng stack compose riêng, Playwright system + acceptance
+        run: bash qa/e2e/run.sh
+      - name: Bậc 5 — qa/api black-box qua nginx (bỏ các test @bug đang mở)
+        if: success() || failure()
+        working-directory: qa
+        run: .venv/bin/python -m pytest api -m "not bug" -p no:cacheprovider --junitxml=reports/junit-api.xml -o junit_family=xunit2
+      - name: Log compose khi lỗi
+        if: failure()
+        run: docker compose -p maintai-e2e --env-file .env.example -f docker-compose.yml -f qa/e2e/docker-compose.e2e.yml logs --no-color --tail=300 > qa/e2e/reports/compose.log 2>&1 || true
+      - name: Dỡ stack
+        if: always()
+        run: docker compose -p maintai-e2e --env-file .env.example -f docker-compose.yml -f qa/e2e/docker-compose.e2e.yml down -v --remove-orphans || true
+      - name: Báo cáo E2E
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: |
+            qa/e2e/playwright-report/
+            qa/e2e/test-results/
+            qa/e2e/reports/
+            qa/reports/junit-api.xml

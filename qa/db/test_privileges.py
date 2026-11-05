@@ -41,8 +41,17 @@ def test_forbidden_privilege(conn, role, table, p):
     assert not priv(conn, role, table, p), f"{role} không được có {p} trên {table}"
 
 
-# DELETE có chủ đích (V003): lịch ca là cấu hình, xoá không mất lịch sử nghiệp vụ.
-DELETE_ALLOWED = {("maintai_api", "public.shift_schedules")}
+# DELETE có chủ đích: chỉ bảng cấu hình/lịch, xoá không làm mất lịch sử nghiệp vụ (mọi thay đổi vẫn ghi audit_log).
+# Mỗi mục phải ứng với một API trong docs/thiet-ke-phan-he-quan-ly.md §5. Bảng lịch sử (alert_events,
+# work_order_events, shift_handovers, ...) không bao giờ được vào danh sách này.
+DELETE_ALLOWED = {
+    ("maintai_api", "public.shift_schedules"),            # V003: giờ máy vận hành
+    ("maintai_api", "public.user_skills"),                # V006: PUT /api/admin/users/{id}/skills thay cả tập
+    ("maintai_api", "public.checklist_template_skills"),  # V006: PUT /api/checklist-templates/{id}/skills
+    ("maintai_api", "public.shifts"),                     # V006: DELETE /api/shifts/{id}, chỉ ca chưa bắt đầu, chưa bàn giao
+    ("maintai_api", "public.shift_members"),              # V006: PUT /api/shifts/{id}/members thay cả tập
+    ("maintai_api", "public.user_absences"),              # V007: DELETE /api/absences/{id}
+}
 
 
 @pytest.mark.parametrize("role", ROLES)

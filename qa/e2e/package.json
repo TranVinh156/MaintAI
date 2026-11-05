@@ -1,0 +1,19 @@
+{
+  "name": "maintai-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Bậc 5 (System E2E) và Bậc 6 (System Acceptance) của MaintAI: Playwright trên docker compose, qua nginx",
+  "scripts": {
+    "test": "playwright test",
+    "test:system": "playwright test --project=system",
+    "test:acceptance": "playwright test --project=acceptance",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.7.2"
+  }
+}

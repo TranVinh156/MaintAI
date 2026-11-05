@@ -11,15 +11,15 @@ Tài liệu này mô tả các bậc kiểm thử từ Unit đến System Accept
 | 2 | Component | Một component trong ranh giới của nó (lớp web Spring, trang React, ML client) | giả lập (MockMvc, MSW, HTTP server giả) | mọi PR |
 | 3 | Integration | Component cùng phụ thuộc thật kề bên (Backend + PostgreSQL, FE App + API giả) | Docker (Testcontainers) | mọi PR |
 | 4 | Contract | Hợp đồng giữa các component: FE↔BE (`fe/src/domain.ts`), BE↔ML (`/predict`), thiết bị→ingest (C2) | tuỳ phía | mọi PR (phần đã có) |
-| 5 | System | Toàn bộ `docker compose`, black-box qua nginx; cộng thêm hiệu năng và bảo mật | compose | `main` (chưa có trong CI) |
-| 6 | System Acceptance | Kịch bản nghiệp vụ theo vai trò (Trưởng ca, KTV, Admin, luồng AI) trên trình duyệt thật | compose + Playwright | nightly (chưa làm) |
+| 5 | System | Toàn bộ `docker compose`, black-box qua nginx (`qa/api` + Playwright `system`) | compose + Playwright | `main`, nightly |
+| 6 | System Acceptance | Kịch bản nghiệp vụ theo vai trò (Trưởng ca, KTV, Admin, luồng AI) trên trình duyệt thật | compose + Playwright `acceptance` | `main`, nightly |
 
 ## 2. Hiện trạng theo component
 
-| Component | Bậc 1 | Bậc 2 | Bậc 3 | Bậc 4 | Bậc 5 |
+| Component | Bậc 1 | Bậc 2 | Bậc 3 | Bậc 4 | Bậc 5–6 |
 |---|---|---|---|---|---|
-| **Frontend** (`fe/`) | ✅ `src/lib/*.test.ts`, `src/api.api.test.ts` | ✅ `components/**`, `features/**/*.test.tsx` | ✅ `src/test/flows/` | ✅ một phần (`api.api.test.ts`) | ⬜ Playwright E2E |
-| **Backend** (`backend/`) | ✅ `*Test.java` | ✅ `*ComponentTest.java` | ✅ `*IT.java` | ✅ `MlClientComponentTest`, `IngestEnvelopeTest` | ✅ `qa/api` (thủ công) |
+| **Frontend** (`fe/`) | ✅ `src/lib/*.test.ts`, `src/api.api.test.ts` | ✅ `components/**`, `features/**/*.test.tsx` | ✅ `src/test/flows/` | ✅ một phần (`api.api.test.ts`) | ✅ `qa/e2e` (Playwright) |
+| **Backend** (`backend/`) | ✅ `*Test.java` | ✅ `*ComponentTest.java` | ✅ `*IT.java` | ✅ `MlClientComponentTest`, `IngestEnvelopeTest` | ✅ `qa/api` + `qa/e2e` (CI job `e2e`) |
 | **DB** (`db/`) | ✅ `db/tests/*.sql` | ✅ `qa/db` | — | — | — |
 | **ML** (`ml/`) | ✅ `ml/tests` (chưa vào CI) | ⬜ `serve.py` | — | ⬜ | — |
 | **Nginx / deploy** | — | — | ✅ IT chạy chính `deploy/migrate.sh` | — | ✅ `qa/api/test_cors.py` |
@@ -72,22 +72,49 @@ Integration test ([IntegrationTestBase](../backend/src/test/java/com/maintai/sup
 
 Ngưỡng coverage dòng của unit và IT gộp lại nằm ở `coverage.line.minimum` trong `pom.xml`, hiện là 0.40 (thực tế đang 41,6%).
 
-## 5. DB, ML, System
+## 5. DB, ML
 
 - DB: `bash qa/run_all.sh db` (xem [qa/README.md](../qa/README.md)).
-- System (Bậc 5): `docker compose up -d --build` rồi `bash qa/run_all.sh api`.
 - ML: `cd ml && python -m pytest tests`.
 
-## 6. Quy ước chung
+## 6. System (Bậc 5) và System Acceptance (Bậc 6): Playwright trên docker compose
+
+```bash
+bash qa/e2e/run.sh                         # dựng stack riêng, chạy system + acceptance, dỡ stack (~10 phút lần đầu vì build)
+bash qa/e2e/run.sh acceptance -- -g AC-01  # một kịch bản; thêm --headed / --debug khi viết test
+E2E_KEEP=1 bash qa/e2e/run.sh              # giữ stack ở http://localhost:8090 để chạy lại nhanh
+E2E_REUSE=1 QA_API_BASE_URL=http://localhost:8090 bash qa/e2e/run.sh   # dùng stack đang chạy, không dựng lại
+cd qa/e2e && npx playwright show-report    # báo cáo HTML, kèm trace/video của test đỏ
+QA_API_BASE_URL=http://localhost:8090 bash qa/run_all.sh api            # Bậc 5 black-box HTTP (pytest) trên cùng stack
+```
+
+[qa/e2e/run.sh](../qa/e2e/run.sh) dựng compose project **`maintai-e2e`** (volume DB riêng, cổng 8090/5435/8010), nên không đụng stack dev ở :8080.
+Lớp phủ [docker-compose.e2e.yml](../qa/e2e/docker-compose.e2e.yml) đặt `LLM_PROVIDER=offline` (brief tất định, không gọi mạng)
+và làm simulator gần như im lặng. Script cũng ép các kill switch về mặc định (`COPILOT_ENABLED=true`, `INFERENCE_MODE=http`…) bất kể `.env` của máy dev; nếu Copilot tắt, worker chỉ ghi brief dự phòng và AC-06 sẽ đỏ vì không phải `READY`. Stack dev chạy lâu thì simulator làm mọi máy đều có cảnh báo mở, khi đó E2E báo "không còn máy trống".
+
+| Project | Thư mục | Nội dung |
+|---|---|---|
+| `system` (Bậc 5) | `tests/system/` | nginx phục vụ SPA (deep link, cache, header bảo mật); đăng nhập thật + SSE qua nginx; mọi màn hình tải được dữ liệu; sensor → hot path → SSE → trình duyệt không tải lại |
+| `acceptance` (Bậc 6) | `tests/acceptance/` | AC-01 vòng lõi giao theo khu → KTV (điện thoại) hoàn tất · AC-02 cảnh báo sai, bắt buộc lý do/kết quả · AC-03 phân vùng theo khu · AC-04 giao đích danh (D1) · AC-05 chuyển cấp · AC-06 luồng AI (Outbox → RAG → LLM → Guard, bước an toàn nguyên văn, phản hồi) · AC-07 phân quyền admin / trưởng ca / KTV |
+
+Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
+- **Given** chuẩn bị qua API (`freshAlert` ingest bản ghi HDF thật, `api.assign`), **When/Then** chạy trên trình duyệt. Viết bước bằng `given/when/then` để báo cáo đọc được như kịch bản nghiệm thu.
+- Mỗi test tự dọn: cảnh báo được đưa về "cảnh báo sai" với lý do `E2E tự động: …`.
+- Mỗi spec dùng số điện thoại KTV riêng ([env.ts](../qa/e2e/support/env.ts)), vì backend chặn xin OTP lại trong 30 giây. `ktv.duc` chỉ dùng qua API để dọn dữ liệu.
+- Chạy tuần tự (`workers: 1`): dùng chung DB và giới hạn 30 r/s của nginx.
+- Mọi trang bị theo dõi: lỗi JS không bắt được hoặc API trả 5xx làm test đỏ.
+- Token chỉ nằm trong bộ nhớ FE, nên mỗi vai trò đăng nhập qua màn hình; vai trò thứ hai mở bằng fixture `actor(name, device)`.
+
+## 7. Quy ước chung
 
 - **Bug tìm được:** viết test tái hiện, ghi vào [qa/BUGS.md](../qa/BUGS.md) với mã `QA-<khu>-<số>`. Test được giữ lại làm hồi quy sau khi bug được sửa.
 - **Coverage chỉ tăng:** khi coverage thực tế vượt ngưỡng đáng kể, nâng ngưỡng trong `fe/vitest.config.ts` hoặc `backend/pom.xml`. Không hạ ngưỡng để PR qua được.
 - **Không mạng ngoài:** test Bậc 1–3 không gọi LLM, ML thật hay Internet.
 - **Ổn định:** không `sleep` cố định. FE dùng `findBy*` hoặc `waitFor`, backend chờ theo điều kiện.
 
-## 7. Việc tiếp theo
+## 8. Việc tiếp theo
 
 1. ML: test `serve.py` qua `TestClient` (Bậc 2) và cổng chất lượng model đọc `ml/reports/evaluation.json`; đưa `ml/tests` vào CI.
 2. Worker: IT cho `OutboxWorker` với LLM offline (outbox → brief → Guard).
-3. Bậc 5: job CI chạy `docker compose` cùng `qa/api`, thêm Playwright E2E qua nginx.
-4. Bậc 6: kịch bản nghiệm thu Given/When/Then theo [thiet-ke-phan-he-quan-ly.md](thiet-ke-phan-he-quan-ly.md), chạy bằng Playwright.
+3. Bậc 6 mở rộng: phân ca và bàn giao ca, chứng chỉ an toàn chặn giao việc (D2, `MA423`), nghỉ phép, công việc thủ công / PM, báo cáo ca.
+4. Bậc 5 phi chức năng: hiệu năng ingest (k6 hoặc Locust qua nginx), quét bảo mật (ZAP baseline) trên stack E2E.

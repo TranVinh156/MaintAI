@@ -17,12 +17,15 @@ qa/
 ├── backend_unit/         chỉ cho bản Python cũ (backend/app); tự bỏ qua khi không còn. Bản Java: JUnit ở backend/src/test
 │   ├── test_contract.py      mọi nhánh của data contract C2
 │   └── test_rules_and_security.py  luật backend == baseline ml/src/rules.py trên 10.000 dòng AI4I; token/mật khẩu
-└── api/                  black-box HTTP; tự bỏ qua nếu /api/health không phản hồi
-    ├── schemas.py            kiểm tra Machine/Alert/WorkOrder/Brief theo domain.ts
-    ├── test_auth.py          401/403, dò tài khoản, brute-force OTP, token trong URL
-    ├── test_contract.py      hình dạng response, phân vùng theo khu, không lộ lỗi nội bộ
-    ├── test_cors.py          header Origin như trình duyệt: cùng origin qua nginx phải đạt, origin lạ phải 403
-    └── test_workflow.py      ingest → cảnh báo → giao việc → KTV tiếp nhận → hoàn tất / cảnh báo sai, xung đột 409
+├── api/                  black-box HTTP; tự bỏ qua nếu /api/health không phản hồi
+│   ├── schemas.py            kiểm tra Machine/Alert/WorkOrder/Brief theo domain.ts
+│   ├── test_auth.py          401/403, dò tài khoản, brute-force OTP, token trong URL
+│   ├── test_contract.py      hình dạng response, phân vùng theo khu, không lộ lỗi nội bộ
+│   ├── test_cors.py          header Origin như trình duyệt: cùng origin qua nginx phải đạt, origin lạ phải 403
+│   └── test_workflow.py      ingest → cảnh báo → giao việc → KTV tiếp nhận → hoàn tất / cảnh báo sai, xung đột 409
+└── e2e/                  Bậc 5–6: Playwright trên stack compose riêng (bash qa/e2e/run.sh), xem docs/kiem-thu.md §6
+    ├── tests/system/         nginx + SPA, phiên + SSE, smoke mọi màn hình, thời gian thực
+    └── tests/acceptance/     AC-01…AC-07: kịch bản Given/When/Then theo vai trò trên trình duyệt thật
 ```
 
 ## Chạy
