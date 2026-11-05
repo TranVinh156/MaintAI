@@ -12,9 +12,9 @@ INSERT_WO = """INSERT INTO work_orders (origin, alert_id, machine_id, assigned_a
 
 @pytest.fixture
 def alert_cnc31(conn):
-    close_all_open_alerts(conn, "CNC-31")
+    close_all_open_alerts(conn, "CNCC0001")
     with as_role(conn, "maintai_api"):
-        aid, _ = open_alert(conn, "CNC-31")
+        aid, _ = open_alert(conn, "CNCC0001")
     return aid
 
 
@@ -29,12 +29,12 @@ def fails(conn, sql, params, exc=psycopg.Error):
 def test_work_order_must_match_alert_machine(conn, alert_cnc31):
     lead = user_id(conn, "truongca.a")
     with as_role(conn, "maintai_api"):
-        e = fails(conn, INSERT_WO, (alert_cnc31, machine_id(conn, "CNC-01"), "C", "x", lead))
+        e = fails(conn, INSERT_WO, (alert_cnc31, machine_id(conn, "CNCA0001"), "C", "x", lead))
     assert e.sqlstate == "23503"
 
 
 def test_one_active_work_order_per_alert(conn, alert_cnc31):
-    lead, mid = user_id(conn, "truongca.a"), machine_id(conn, "CNC-31")
+    lead, mid = user_id(conn, "truongca.a"), machine_id(conn, "CNCC0001")
     with as_role(conn, "maintai_api"):
         conn.execute(INSERT_WO, (alert_cnc31, mid, "C", "Kiểm tra dao", lead))
         e = fails(conn, INSERT_WO, (alert_cnc31, mid, "C", "Lần 2", lead))
@@ -42,7 +42,7 @@ def test_one_active_work_order_per_alert(conn, alert_cnc31):
 
 
 def test_done_requires_result_and_assignee(conn, alert_cnc31):
-    lead, ktv, mid = user_id(conn, "truongca.a"), user_id(conn, "ktv.hoa"), machine_id(conn, "CNC-31")
+    lead, ktv, mid = user_id(conn, "truongca.a"), user_id(conn, "ktv.hoa"), machine_id(conn, "CNCC0001")
     with as_role(conn, "maintai_api"):
         wo = conn.execute(INSERT_WO, (alert_cnc31, mid, "C", "Kiểm tra dao", lead)).fetchone()[0]
         e = fails(conn, "UPDATE work_orders SET status='DONE', completed_at=now() WHERE id=%s", (wo,))
@@ -59,7 +59,7 @@ def test_done_requires_result_and_assignee(conn, alert_cnc31):
 
 def test_blank_title_rejected(conn, alert_cnc31):
     with as_role(conn, "maintai_api"):
-        e = fails(conn, INSERT_WO, (alert_cnc31, machine_id(conn, "CNC-31"), "C", "   ", user_id(conn, "truongca.a")))
+        e = fails(conn, INSERT_WO, (alert_cnc31, machine_id(conn, "CNCC0001"), "C", "   ", user_id(conn, "truongca.a")))
     assert e.sqlstate == "23514"
 
 
@@ -76,5 +76,5 @@ def test_label_leak_blocked_on_ingest(conn):
         e = fails(conn, """INSERT INTO sensor_readings (machine_id, seq, trace_id, air_temp_k, process_temp_k,
                       rotational_speed_rpm, torque_nm, tool_wear_min, raw, quality_status)
                     VALUES (%s, 777777, gen_random_uuid(), 300, 310, 1500, 40, 10,
-                            '{"Machine failure": 1}', 'VALID')""", (machine_id(conn, "CNC-31"),))
+                            '{"Machine failure": 1}', 'VALID')""", (machine_id(conn, "CNCC0001"),))
     assert e.sqlstate == "23514"

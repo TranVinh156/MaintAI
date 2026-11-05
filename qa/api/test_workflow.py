@@ -100,17 +100,17 @@ def assign(client, token, alert_id, area="Khu A", ids=None):
 # Ingest
 # ---------------------------------------------------------------------------
 def test_ingest_requires_api_key(client):
-    assert ingest(client, "CNC-01", key="").status_code == 401
-    assert ingest(client, "CNC-01", key="mk_ingest_demo_0000000000000000").status_code == 401
+    assert ingest(client, "CNCA0001", key="").status_code == 401
+    assert ingest(client, "CNCA0001", key="mk_ingest_demo_0000000000000000").status_code == 401
 
 
 def test_ingest_user_token_is_not_api_key(client, sup_token):
-    r = client.post("/api/ingest", json=ingest_payload("CNC-01"), headers=bearer(sup_token))
+    r = client.post("/api/ingest", json=ingest_payload("CNCA0001"), headers=bearer(sup_token))
     assert r.status_code == 401
 
 
 def test_ingest_is_idempotent(client):
-    p = ingest_payload("CNC-02", {**HDF_VALUES, "toolWearMin": 10, "rotationalSpeedRpm": 1500,
+    p = ingest_payload("CNCA0002", {**HDF_VALUES, "toolWearMin": 10, "rotationalSpeedRpm": 1500,
                                   "processTemperatureK": 312.0})
     h = {"X-API-Key": INGEST_KEY}
     a, b = client.post("/api/ingest", json=p, headers=h), client.post("/api/ingest", json=p, headers=h)
@@ -126,7 +126,7 @@ def test_ingest_is_idempotent(client):
 def test_ingest_replay_returns_same_result_as_first_call(client):
     """'Gửi lại trả kết quả đã lưu': bản phát lại phải giống lần đầu (trừ cờ duplicate),
     gồm failureTypeScores, ruleHits và alert. Hiện bản phát lại thiếu ba trường này."""
-    p = ingest_payload("CNC-08", {**HDF_VALUES, "rotationalSpeedRpm": 1500, "processTemperatureK": 312.0})
+    p = ingest_payload("CNCA0008", {**HDF_VALUES, "rotationalSpeedRpm": 1500, "processTemperatureK": 312.0})
     h = {"X-API-Key": INGEST_KEY}
     ja = client.post("/api/ingest", json=p, headers=h).json()
     jb = client.post("/api/ingest", json=p, headers=h).json()
@@ -137,7 +137,7 @@ def test_ingest_replay_returns_same_result_as_first_call(client):
 
 def test_ingest_concurrent_retry_is_idempotent(client):
     """Simulator gửi lại song song cùng (máy, seq): mọi lần đều thành công, không 409/500."""
-    p = ingest_payload("CNC-03", {**HDF_VALUES, "rotationalSpeedRpm": 1500, "processTemperatureK": 312.0})
+    p = ingest_payload("CNCA0003", {**HDF_VALUES, "rotationalSpeedRpm": 1500, "processTemperatureK": 312.0})
     with ThreadPoolExecutor(6) as ex:
         codes = list(ex.map(lambda _: client.post("/api/ingest", json=p,
                                                   headers={"X-API-Key": INGEST_KEY}).status_code, range(6)))
@@ -145,7 +145,7 @@ def test_ingest_concurrent_retry_is_idempotent(client):
 
 
 def test_ingest_rejects_label_leak(client):
-    p = ingest_payload("CNC-04")
+    p = ingest_payload("CNCA0004")
     p["values"] = {**p["values"], "Machine failure": 1}
     assert client.post("/api/ingest", json=p, headers={"X-API-Key": INGEST_KEY}).status_code == 422
 
@@ -156,14 +156,14 @@ def test_ingest_rejects_label_leak(client):
 ])
 def test_ingest_rejects_label_nested_in_list(client, extra):
     """Hồi quy QA-BE-01: nhãn nằm trong mảng cũng phải bị chặn, không được lưu vào raw."""
-    p = {**ingest_payload("CNC-04"), **extra}
+    p = {**ingest_payload("CNCA0004"), **extra}
     r = client.post("/api/ingest", json=p, headers={"X-API-Key": INGEST_KEY})
     assert r.status_code in (400, 422), f"{r.status_code}: {r.text}"
 
 
 def test_ingest_with_optional_fields(client):
     from datetime import datetime, timezone
-    p = {**ingest_payload("CNC-06", {**HDF_VALUES, "rotationalSpeedRpm": 1500, "processTemperatureK": 312.0}),
+    p = {**ingest_payload("CNCA0006", {**HDF_VALUES, "rotationalSpeedRpm": 1500, "processTemperatureK": 312.0}),
          "measuredAt": datetime.now(timezone.utc).isoformat(), "sourceRowId": 42}
     r = client.post("/api/ingest", json=p, headers={"X-API-Key": INGEST_KEY})
     assert r.status_code in (200, 201, 202), r.text
@@ -174,21 +174,21 @@ def test_ingest_with_optional_fields(client):
     {"values": "chuỗi"}, {"sourceRowId": "x"},
 ])
 def test_ingest_malformed_is_4xx_not_500(client, patch):
-    p = {**ingest_payload("CNC-07"), **patch}
+    p = {**ingest_payload("CNCA0007"), **patch}
     r = client.post("/api/ingest", json=p, headers={"X-API-Key": INGEST_KEY})
     assert 400 <= r.status_code < 500, f"{patch}: {r.status_code} {r.text[:200]}"
 
 
 def test_ingest_unknown_machine(client):
-    assert ingest(client, "CNC-999").status_code == 404
+    assert ingest(client, "CNCA9999").status_code == 404
 
 
 def test_invalid_reading_is_stored_not_500_and_never_normal(client, sup_token):
     """FR-08: dữ liệu lỗi không bao giờ rơi về 'Bình thường'."""
     bad = {**HDF_VALUES, "torqueNm": "NaN", "rotationalSpeedRpm": None}
-    r = ingest(client, "CNC-05", bad)
+    r = ingest(client, "CNCA0005", bad)
     assert r.status_code in (200, 201, 202, 422), r.text
-    m = next(m for m in client.get("/api/machines", headers=bearer(sup_token)).json() if m["id"] == "CNC-05")
+    m = next(m for m in client.get("/api/machines", headers=bearer(sup_token)).json() if m["id"] == "CNCA0005")
     assert m["prediction"] != "Bình thường"
 
 

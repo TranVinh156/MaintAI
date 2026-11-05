@@ -15,9 +15,9 @@ def _need_outbox(conn):
 
 
 def test_failure_alert_enqueues_brief_and_outbox_atomically(conn):
-    close_all_open_alerts(conn, "CNC-33")
+    close_all_open_alerts(conn, "CNCC0003")
     with as_role(conn, "maintai_api"):
-        aid, is_new = open_alert(conn, "CNC-33")
+        aid, is_new = open_alert(conn, "CNCC0003")
     assert is_new
     brief = conn.execute("SELECT id, status FROM briefs WHERE alert_id=%s", (aid,)).fetchall()
     assert len(brief) == 1 and brief[0][1] == "PENDING"
@@ -27,19 +27,19 @@ def test_failure_alert_enqueues_brief_and_outbox_atomically(conn):
 
 
 def test_repeat_hit_does_not_enqueue_again(conn):
-    close_all_open_alerts(conn, "CNC-34")
+    close_all_open_alerts(conn, "CNCC0004")
     with as_role(conn, "maintai_api"):
-        aid, _ = open_alert(conn, "CNC-34")
-        open_alert(conn, "CNC-34")
+        aid, _ = open_alert(conn, "CNCC0004")
+        open_alert(conn, "CNCC0004")
     assert scalar(conn, "SELECT count(*) FROM briefs WHERE alert_id=%s", (aid,)) == 1
 
 
 def test_non_failure_alert_has_no_brief(conn):
-    close_all_open_alerts(conn, "CNC-35")
-    rid = new_reading(conn, "CNC-35")
+    close_all_open_alerts(conn, "CNCC0005")
+    rid = new_reading(conn, "CNCC0005")
     with as_role(conn, "maintai_api"):
         aid = scalar(conn, "SELECT alert_id FROM fn_alert_open(%s,'DATA_QUALITY','SYSTEM',NULL,%s,"
-                           "gen_random_uuid())", (machine_id(conn, "CNC-35"), rid))
+                           "gen_random_uuid())", (machine_id(conn, "CNCC0005"), rid))
     assert scalar(conn, "SELECT count(*) FROM briefs WHERE alert_id=%s", (aid,)) == 0
 
 
@@ -58,9 +58,9 @@ def test_outbox_cannot_be_forged_or_erased(conn, role, stmt):
 
 
 def test_worker_can_claim_and_finish_event(conn):
-    close_all_open_alerts(conn, "CNC-36")
+    close_all_open_alerts(conn, "CNCC0006")
     with as_role(conn, "maintai_api"):
-        aid, _ = open_alert(conn, "CNC-36")
+        aid, _ = open_alert(conn, "CNCC0006")
     ev = scalar(conn, "SELECT o.id FROM outbox_events o JOIN briefs b ON b.id=o.aggregate_id WHERE b.alert_id=%s",
                 (aid,))
     with as_role(conn, "maintai_worker"):
@@ -71,9 +71,9 @@ def test_worker_can_claim_and_finish_event(conn):
 
 
 def test_dead_event_requires_error(conn):
-    close_all_open_alerts(conn, "CNC-37")
+    close_all_open_alerts(conn, "CNCC0007")
     with as_role(conn, "maintai_api"):
-        aid, _ = open_alert(conn, "CNC-37")
+        aid, _ = open_alert(conn, "CNCC0007")
     ev = scalar(conn, "SELECT o.id FROM outbox_events o JOIN briefs b ON b.id=o.aggregate_id WHERE b.alert_id=%s",
                 (aid,))
     with as_role(conn, "maintai_worker"):

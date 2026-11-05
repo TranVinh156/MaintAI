@@ -84,7 +84,7 @@ Mọi endpoint nhận và trả JSON. Lỗi có dạng `{"detail": "..."}`, kèm
 | Sự kiện | `GET /api/events/stream?access_token=` (SSE; chỉ route này nhận token qua query) |
 | CRUD | `/api/areas`, `/api/admin/machines`, `/api/checklist-templates`, `/api/spare-parts` (+`/movements`), `/api/pm-plans`, `/api/incidents`, `GET /api/users` |
 | Giám sát | `GET /api/health` (không cần token), `GET /api/monitoring/summary` |
-| Máy (V005) | `GET /api/admin/machines/{code}` (hồ sơ); `POST/PUT /api/admin/machines` nhận thêm tên, hãng, model, serial, vị trí, ghi chú, độ quan trọng A/B/C |
+| Máy (V005) | `GET /api/admin/machines/{code}` (hồ sơ); `POST/PUT /api/admin/machines` nhận thêm tên, hãng, model, serial, vị trí, ghi chú, độ quan trọng A/B/C. V008: mã máy do backend cấp = `kind` (mặc định `CNC`) + mã khu + 4 số, ví dụ `CNCA0013`; `bay`/`slot` = dãy/vị trí trên mặt bằng khu (`PUT` gửi `0`/`0` để bỏ vị trí). Đổi khu ⇒ cấp mã mới theo khu mới; mã khu không đổi được khi khu đã có máy |
 | Công việc (V005–V007) | `POST /api/work-orders`, `PATCH /api/work-orders/{code}`, `POST …/reassign`, `POST …/cancel`, `GET …/events`, `GET/POST …/labor`, `GET …/parts`, `GET …/candidates`, `GET /api/alerts/{code}/candidates`, `GET /api/candidates?area=&skills=`; `POST /api/alerts/{code}/assign` nhận thêm `assigneeId`, `priority`, `dueAt` |
 | Nhân sự (V006) | `GET/POST /api/admin/users`, `PUT /api/admin/users/{id}`, `POST …/disable` · `…/enable`, `PUT …/skills`, `GET /api/staff/me`, `GET/POST /api/skills`, `PUT /api/checklist-templates/{id}/skills` |
 | Ca trực (V006–V007) | `GET/POST /api/shift-definitions`, `GET/POST /api/shifts`, `GET /api/shifts/{id}`, `PUT /api/shifts/{id}/members`, `DELETE /api/shifts/{id}`, `POST /api/shifts/copy-week`, `GET /api/shifts/current`, `GET /api/shifts/mine`, `POST /api/shifts/{id}/handover`, `GET/POST /api/absences`, `DELETE /api/absences/{id}` |
@@ -96,7 +96,7 @@ Lỗi `MA423` (quy tắc nghiệp vụ, ví dụ thiếu chứng chỉ an toàn)
 Body của `POST /api/ingest`:
 
 ```json
-{"machineId": "CNC-04", "seq": 12, "measuredAt": "2026-11-04T07:00:00+07:00", "sourceRowId": 51,
+{"machineId": "CNCA0004", "seq": 12, "measuredAt": "2026-11-04T07:00:00+07:00", "sourceRowId": 51,
  "values": {"airTemperatureK": 298.1, "processTemperatureK": 308.6, "rotationalSpeedRpm": 1551, "torqueNm": 42.8, "toolWearMin": 0}}
 ```
 

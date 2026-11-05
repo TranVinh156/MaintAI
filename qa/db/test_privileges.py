@@ -82,7 +82,7 @@ def test_containment_roles_cannot_call_state_functions(conn, role, fn):
 
 
 def test_worker_cannot_transition_alert_even_by_direct_call(conn):
-    aid, _ = open_alert(conn, "CNC-11")
+    aid, _ = open_alert(conn, "CNCA0011")
     lead = user_id(conn, "truongca.a")
     with as_role(conn, "maintai_worker"):
         conn.execute("SAVEPOINT s")

@@ -45,9 +45,11 @@ function useShiftLabel() {
 }
 
 function SidebarContent() {
-  const { role, page, go, logout, isLead } = useWorkspace();
+  const { role, page, go, logout, isLead, machineReturn } = useWorkspace();
   const items = (role === 'supervisor' ? supervisorNav : technicianNav).filter(i => !i.leadsOnly || isLead);
-  const activeNav = navParent[page] ?? page;
+  // Trang máy thuộc về mục đã mở nó (Tổng quan, Máy móc, Giám sát…).
+  const from = page === 'machine-detail' ? machineReturn.page : page;
+  const activeNav = navParent[from] ?? from;
   const { shift, scope } = useShiftLabel();
   return (
     <div className="flex h-full flex-col px-4 pt-5.5 pb-4.5">
@@ -117,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="text-muted-foreground">{backendRole ? roleLabel[backendRole] : ''}</span>
           </div>
         </header>
-        <main className="mx-auto max-w-[1760px] px-3.5 pt-5.5 pb-8 sm:px-5 sm:pt-7 sm:pb-13 xl:px-[clamp(20px,2.4vw,38px)]">{children}</main>
+        <main className="mx-auto max-w-[1760px] px-3.5 pt-5.5 pb-8 sm:px-5 sm:pt-7 sm:pb-8 xl:px-[clamp(20px,2.4vw,38px)]">{children}</main>
       </div>
     </div>
   );

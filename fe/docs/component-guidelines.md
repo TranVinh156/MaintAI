@@ -124,6 +124,7 @@ Mỗi tone có cặp **`<tone>`** (chữ/icon) và **`<tone>-soft`** (nền): `s
 | `PriorityBadge` | Mức ưu tiên công việc (Khẩn / Thường / Thấp) |
 | `SkillBadge` | Kỹ năng / chứng chỉ; đỏ = hết hạn, vàng = hết hạn trong 30 ngày |
 | `DescriptionList` | Lưới cặp nhãn – giá trị (hồ sơ máy, công việc) |
+| `ProgressBar` | Thanh tiến độ mảnh trên `<progress>` (tiến độ checklist công việc) |
 
 Quy tắc:
 
@@ -150,7 +151,8 @@ Quy tắc:
 | Nhu cầu | Dùng | Không dùng |
 | --- | --- | --- |
 | Xác nhận một bước nghiệp vụ | `Dialog` (`WorkflowDialog`) | `window.confirm/alert` |
-| Xem chi tiết một bản ghi bên cạnh danh sách | `Sheet side="right"` (`MachineSheet`) | Trang mới |
+| Hồ sơ đầy đủ của một đối tượng (máy, công việc, cảnh báo) | Trang riêng cả màn hình + `BackButton` (`MachineDetailPage`, mở bằng `openMachine(code, tab)`) | `Sheet` bên phải |
+| Xem nhanh / sửa nhỏ không rời danh sách | `Sheet side="right"` hoặc `Dialog` | Trang mới |
 | Điều hướng mobile | `Sheet side="left"` trong `AppShell` | Drawer tự viết |
 | Thông báo kết quả hành động | `toast.success()` / `toast.error()` từ `sonner` | State `toast` tự quản |
 | Lỗi tải dữ liệu cả trang | `<Alert variant="destructive">` | Toast |

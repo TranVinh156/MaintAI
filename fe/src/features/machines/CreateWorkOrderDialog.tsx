@@ -16,10 +16,17 @@ import { priorityLabel } from '@/lib/status';
 
 const NO_TEMPLATE = 'none';
 
-/** Trưởng ca tạo công việc thủ công (D1: giao theo khu hoặc đích danh). */
-export function CreateWorkOrderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+interface CreateWorkOrderDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Máy cố định: công việc chỉ được tạo từ tab "Công việc" của trang máy. */
+  machineCode: string;
+}
+
+/** Trưởng ca tạo công việc thủ công cho một máy (D1: giao theo khu hoặc đích danh). */
+export function CreateWorkOrderDialog({ open, onOpenChange, machineCode }: CreateWorkOrderDialogProps) {
   const { templates, machines, create } = useWorkOrderForm(open);
-  const [machineId, setMachineId] = useState('');
+  const machineId = machineCode;
   const [title, setTitle] = useState('');
   const [templateCode, setTemplateCode] = useState(NO_TEMPLATE);
   const [extraItems, setExtraItems] = useState('');
@@ -37,13 +44,13 @@ export function CreateWorkOrderDialog({ open, onOpenChange }: { open: boolean; o
   const requiredSkills = useMemo(() => template?.requiredSkills.map(s => s.code) ?? [], [template]);
 
   const reset = () => {
-    setMachineId(''); setTitle(''); setTemplateCode(NO_TEMPLATE); setExtraItems(''); setInstructions('');
+    setTitle(''); setTemplateCode(NO_TEMPLATE); setExtraItems(''); setInstructions('');
     setPriority(2); setDue(''); setAreaCode(''); setAssignee(null); setError('');
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!machine) { setError('Chọn máy cần làm việc.'); return; }
+    if (!machine) { setError('Không tìm thấy máy (đang tải hoặc đã ngừng sử dụng).'); return; }
     if (!title.trim()) { setError('Nhập tiêu đề công việc.'); return; }
     const dueAt = fromLocalInput(due);
     if (dueAt && new Date(dueAt).getTime() < Date.now()) { setError('Hạn hoàn thành phải ở tương lai.'); return; }
@@ -62,17 +69,12 @@ export function CreateWorkOrderDialog({ open, onOpenChange }: { open: boolean; o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Tạo công việc</DialogTitle>
+          <DialogTitle>Tạo công việc cho {machineCode}</DialogTitle>
           <DialogDescription>Công việc không xuất phát từ cảnh báo: kiểm tra định kỳ, vệ sinh, hỗ trợ sản xuất…</DialogDescription>
         </DialogHeader>
         <form id="create-work-order" className="grid gap-4 sm:grid-cols-2" onSubmit={submit} noValidate>
           <Field label="Máy" htmlFor="wo-machine">
-            <Select value={machineId} onValueChange={v => { setMachineId(v); setAssignee(null); }}>
-              <SelectTrigger id="wo-machine" className="w-full"><SelectValue placeholder="Chọn máy" /></SelectTrigger>
-              <SelectContent>
-                {machines.map(m => <SelectItem key={m.code} value={m.code}>{m.code} · {m.area}{m.name ? ` · ${m.name}` : ''}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <Input id="wo-machine" value={machine ? `${machine.code} · ${machine.area}${machine.name ? ` · ${machine.name}` : ''}` : machineCode} disabled />
           </Field>
           <Field label="Khu nhận việc" htmlFor="wo-area" hint="Mặc định là khu của máy.">
             <Select value={area} onValueChange={v => { setAreaCode(v); setAssignee(null); }} disabled={!machine}>

@@ -43,8 +43,8 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- Fixture (superuser)
 -- ---------------------------------------------------------------------------
-SELECT id AS m4 FROM machines WHERE code = 'CNC-04' \gset
-SELECT id AS m7 FROM machines WHERE code = 'CNC-07' \gset
+SELECT id AS m4 FROM machines WHERE code = 'CNCA0004' \gset
+SELECT id AS m7 FROM machines WHERE code = 'CNCA0007' \gset
 SELECT id AS u_ktv FROM users WHERE username = 'ktv.an' \gset
 SELECT id AS u_lead FROM users WHERE username = 'truongca.a' \gset
 SELECT id AS u_pm FROM users WHERE username = 'quanly.sx' \gset
@@ -179,7 +179,7 @@ SELECT test_util.expect_error(format($q$
   '23503', 'lệnh công việc không thể trỏ sai máy của cảnh báo');
 
 INSERT INTO work_orders (origin, alert_id, machine_id, assigned_area_id, title, instructions, created_by)
-VALUES ('ALERT', :a1, :m4, :area_a, 'Kiểm tra và xử lý CNC-04', 'Ưu tiên trước ca chiều', :u_lead)
+VALUES ('ALERT', :a1, :m4, :area_a, 'Kiểm tra và xử lý CNCA0004', 'Ưu tiên trước ca chiều', :u_lead)
 RETURNING id AS wo1 \gset
 INSERT INTO work_order_items (work_order_id, ordinal, template_item_id, label)
 SELECT :wo1, i.ordinal, i.id, i.label FROM checklist_template_items i

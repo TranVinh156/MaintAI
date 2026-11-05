@@ -15,10 +15,10 @@ pytestmark = [pytest.mark.concurrency, pytest.mark.destructive]
 def test_two_users_ack_same_version_exactly_one_wins(connect):
     """Hai trưởng ca bấm ACK cùng lúc với cùng version: đúng một thành công, người kia nhận MA409."""
     setup = connect()
-    close_all_open_alerts(setup, "CNC-21")
-    rid = new_reading(setup, "CNC-21")
+    close_all_open_alerts(setup, "CNCB0006")
+    rid = new_reading(setup, "CNCB0006")
     aid = scalar(setup, "SELECT alert_id FROM fn_alert_open(%s,'FAILURE_RISK','ML','TWF',%s,gen_random_uuid())",
-                 (machine_id(setup, "CNC-21"), rid))
+                 (machine_id(setup, "CNCB0006"), rid))
     lead = user_id(setup, "truongca.a")
 
     a, b = connect(autocommit=False), connect(autocommit=False)
@@ -49,9 +49,9 @@ def test_two_users_ack_same_version_exactly_one_wins(connect):
 
 def test_concurrent_open_creates_single_alert(connect):
     setup = connect()
-    close_all_open_alerts(setup, "CNC-22")
-    mid = machine_id(setup, "CNC-22")
-    readings = [new_reading(setup, "CNC-22") for _ in range(8)]
+    close_all_open_alerts(setup, "CNCB0007")
+    mid = machine_id(setup, "CNCB0007")
+    readings = [new_reading(setup, "CNCB0007") for _ in range(8)]
     barrier = threading.Barrier(len(readings))
 
     def worker(rid):
@@ -70,7 +70,7 @@ def test_concurrent_open_creates_single_alert(connect):
 def test_duplicate_ingest_same_seq_is_rejected(connect):
     """At-least-once: simulator gửi lại cùng (machine, seq) đồng thời: chỉ một bản ghi."""
     setup = connect()
-    mid = machine_id(setup, "CNC-23")
+    mid = machine_id(setup, "CNCB0008")
     seq = 10**12 + mid
     barrier = threading.Barrier(4)
     sql = """INSERT INTO sensor_readings (machine_id, seq, trace_id, air_temp_k, process_temp_k,

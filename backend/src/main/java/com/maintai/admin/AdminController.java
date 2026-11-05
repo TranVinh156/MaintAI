@@ -90,6 +90,13 @@ public class AdminController {
     public Map<String, Object> updateArea(@PathVariable int id, @Valid @RequestBody AreaIn body, CurrentUser user,
                                           HttpServletRequest req) {
         user.requireRole("admin");
+        Map<String, Object> cur = rows.require("khu", """
+                SELECT a.code, (SELECT count(*) FROM machines m WHERE m.area_id = a.id)::int AS machines
+                FROM areas a WHERE a.id = ?""", id);
+        if (!body.code().equals(cur.get("code")) && ((Number) cur.get("machines")).intValue() > 0) {
+            throw ApiException.conflict("Mã khu " + cur.get("code") + " là một phần của mã máy (ví dụ CNC"
+                    + cur.get("code") + "0001) nên không đổi được khi khu đã có máy. Chỉ đổi tên khu.");
+        }
         return tx.execute(s -> {
             Map<String, Object> row = rows.require("khu", "UPDATE areas SET code = ?, name = ? WHERE id = ? RETURNING id, code, name",
                     body.code(), body.name(), id);
@@ -104,26 +111,78 @@ public class AdminController {
                    m.commissioned_on AS "commissionedOn", m.decommissioned_on AS "decommissionedOn",
                    m.status, m.status_changed_at AS "statusChangedAt",
                    m.name, m.manufacturer, m.model, m.serial_no AS "serialNo", m.location_note AS "locationNote",
-                   m.notes, m.criticality,
+                   m.notes, m.criticality, m.layout_bay AS bay, m.layout_slot AS slot,
                    (SELECT count(*) FROM alerts x WHERE x.machine_id = m.id AND x.status NOT IN ('RESOLVED', 'FALSE_ALARM'))::int AS "openAlerts",
                    (SELECT count(*) FROM work_orders x WHERE x.machine_id = m.id AND x.status IN ('PENDING_ACCEPT', 'IN_PROGRESS'))::int AS "openWorkOrders"
             FROM machines m JOIN areas a ON a.id = m.area_id""";
 
-    /** Trường hồ sơ (V005). Chuỗi rỗng khi sửa = xoá giá trị. */
-    public record MachineIn(@NotNull @Pattern(regexp = "[A-Z]+-[0-9]{2,}") String code, @NotBlank @Size(max = 8) String areaCode,
+    /**
+     * Trường hồ sơ (V005). Chuỗi rỗng khi sửa = xoá giá trị.
+     * Mã máy do backend cấp (V008): {@code kind} + mã khu + số thứ tự 4 chữ số, ví dụ CNC + A + 0013 = CNCA0013.
+     * bay/slot = dãy và vị trí trong dãy trên mặt bằng khu; bỏ trống = chưa xếp vị trí.
+     */
+    public record MachineIn(@Pattern(regexp = "[A-Z]{2,6}") String kind, @NotBlank @Size(max = 8) String areaCode,
                             @NotNull @Pattern(regexp = "[LMH]") String machineType, LocalDate commissionedOn,
                             @Size(max = 120) String name, @Size(max = 80) String manufacturer, @Size(max = 80) String model,
                             @Size(max = 60) String serialNo, @Size(max = 200) String locationNote, @Size(max = 2000) String notes,
-                            @Pattern(regexp = "[ABC]") String criticality) {}
+                            @Pattern(regexp = "[ABC]") String criticality,
+                            @Positive @Max(20) Integer bay, @Positive @Max(40) Integer slot) {}
 
+    /** Đổi khu = cấp mã mới theo khu mới. bay = slot = 0: bỏ vị trí (máy về nhóm "chưa xếp vị trí"). */
     public record MachineUpdate(@Size(max = 8) String areaCode, @Pattern(regexp = "[LMH]") String machineType,
                                 LocalDate commissionedOn, LocalDate decommissionedOn,
                                 @Size(max = 120) String name, @Size(max = 80) String manufacturer, @Size(max = 80) String model,
                                 @Size(max = 60) String serialNo, @Size(max = 200) String locationNote,
-                                @Size(max = 2000) String notes, @Pattern(regexp = "[ABC]") String criticality) {}
+                                @Size(max = 2000) String notes, @Pattern(regexp = "[ABC]") String criticality,
+                                @PositiveOrZero @Max(20) Integer bay, @PositiveOrZero @Max(40) Integer slot) {}
+
+    public static final String DEFAULT_MACHINE_KIND = "CNC";
 
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static void requireLayoutPair(Integer bay, Integer slot) {
+        if ((bay == null) != (slot == null) || (bay != null && (bay == 0) != (slot == 0))) {
+            throw ApiException.unprocessable("Vị trí máy cần đủ cả dãy và vị trí trong dãy.");
+        }
+    }
+
+    /** Mã kế tiếp cho cặp (loại, khu). Tính cả máy đã ngừng để không cấp lại mã cũ. Gọi trong giao dịch. */
+    private String nextMachineCode(String kind, String areaCode) {
+        String prefix = kind + areaCode;
+        // Hai yêu cầu tạo song song cùng tiền tố xếp hàng thay vì cùng lấy một số rồi vấp UNIQUE.
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext('machine-code:' || ?))::text", String.class, prefix);
+        Integer last = jdbc.queryForObject("""
+                SELECT coalesce(max(right(code, 4)::int), 0) FROM machines
+                WHERE left(code, length(?)) = ? AND code ~ '^[A-Z]{2,6}[A-Z0-9]{1,8}[0-9]{4}$' AND length(code) = length(?) + 4""",
+                Integer.class, prefix, prefix, prefix);
+        if (last >= 9999) {
+            throw ApiException.conflict("Đã hết số thứ tự cho mã " + prefix + "xxxx.");
+        }
+        return prefix + String.format("%04d", last + 1);
+    }
+
+    /** Loại máy = phần chữ đứng trước mã khu trong mã máy (CNCA0004, khu A -> CNC). */
+    static String machineKind(String code, String areaCode) {
+        String head = code.length() > 4 ? code.substring(0, code.length() - 4) : code;
+        if (head.endsWith(areaCode) && head.length() > areaCode.length()) {
+            return head.substring(0, head.length() - areaCode.length());
+        }
+        String letters = head.replaceAll("[^A-Z].*$", "");
+        return letters.length() >= 2 ? letters : DEFAULT_MACHINE_KIND;
+    }
+
+    /** Báo rõ máy đang chiếm ô thay vì lỗi UNIQUE chung chung (index machines_layout_uq vẫn là chốt chặn cuối). */
+    private void requireSlotFree(String areaCode, int bay, int slot, Object exceptMachineId) {
+        Map<String, Object> taken = rows.one("""
+                SELECT m.code FROM machines m JOIN areas a ON a.id = m.area_id
+                WHERE a.code = ? AND m.layout_bay = ? AND m.layout_slot = ? AND m.decommissioned_on IS NULL
+                  AND m.id IS DISTINCT FROM CAST(? AS bigint)""", areaCode, bay, slot, exceptMachineId);
+        if (taken != null) {
+            throw ApiException.conflict("Dãy " + bay + ", vị trí " + slot + " của khu " + areaCode
+                    + " đang có máy " + taken.get("code") + ".");
+        }
     }
 
     @GetMapping("/admin/machines")
@@ -159,16 +218,23 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> createMachine(@Valid @RequestBody MachineIn body, CurrentUser user, HttpServletRequest req) {
         user.requireRole("admin");
+        requireLayoutPair(body.bay(), body.slot());
+        rows.require("khu " + body.areaCode(), "SELECT 1 FROM areas WHERE code = ?", body.areaCode());
+        String kind = body.kind() == null ? DEFAULT_MACHINE_KIND : body.kind();
         Object id = tx.execute(s -> {
+            if (body.bay() != null) {
+                requireSlotFree(body.areaCode(), body.bay(), body.slot(), null);
+            }
+            String code = nextMachineCode(kind, body.areaCode());
             Map<String, Object> row = rows.require("khu " + body.areaCode(), """
                     INSERT INTO machines (code, area_id, machine_type_code, commissioned_on, name, manufacturer, model,
-                                          serial_no, location_note, notes, criticality)
-                    SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM areas WHERE code = ? RETURNING id""",
-                    body.code(), body.machineType(), body.commissionedOn(), blankToNull(body.name()),
+                                          serial_no, location_note, notes, criticality, layout_bay, layout_slot)
+                    SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM areas WHERE code = ? RETURNING id""",
+                    code, body.machineType(), body.commissionedOn(), blankToNull(body.name()),
                     blankToNull(body.manufacturer()), blankToNull(body.model()), blankToNull(body.serialNo()),
                     blankToNull(body.locationNote()), blankToNull(body.notes()),
-                    body.criticality() == null ? "B" : body.criticality(), body.areaCode());
-            events.audit(user.id(), "machine.create", "machine", row.get("id"), trace(req), Map.of("code", body.code()));
+                    body.criticality() == null ? "B" : body.criticality(), body.bay(), body.slot(), body.areaCode());
+            events.audit(user.id(), "machine.create", "machine", row.get("id"), trace(req), Map.of("code", code));
             return row.get("id");
         });
         return rows.one(MACHINE_SQL + " WHERE m.id = ?", id);
@@ -178,11 +244,29 @@ public class AdminController {
     public Map<String, Object> updateMachine(@PathVariable String code, @Valid @RequestBody MachineUpdate body,
                                              CurrentUser user, HttpServletRequest req) {
         user.requireRole("admin");
+        requireLayoutPair(body.bay(), body.slot());
+        Map<String, Object> cur = rows.require("máy " + code, MACHINE_SQL + " WHERE m.code = ?", code);
+        String curArea = (String) cur.get("areaCode");
+        boolean moveArea = body.areaCode() != null && !body.areaCode().equals(curArea);
+        if (moveArea) {
+            rows.require("khu " + body.areaCode(), "SELECT 1 FROM areas WHERE code = ?", body.areaCode());
+        }
+        String targetArea = moveArea ? body.areaCode() : curArea;
+        // Sang khu khác mà không chỉ định ô mới -> bỏ vị trí cũ (ô cũ thuộc khu cũ).
+        Integer bay = body.bay() != null ? body.bay() : moveArea ? Integer.valueOf(0) : null;
+        Integer slot = body.slot() != null ? body.slot() : moveArea ? Integer.valueOf(0) : null;
+
         List<String> sets = new ArrayList<>();
         List<Object> args = new ArrayList<>();
-        if (body.areaCode() != null) {
+        if (moveArea) {
             sets.add("area_id = (SELECT id FROM areas WHERE code = ?)");
             args.add(body.areaCode());
+        }
+        if (bay != null) {
+            sets.add("layout_bay = ?");
+            args.add(bay == 0 ? null : bay);
+            sets.add("layout_slot = ?");
+            args.add(slot == 0 ? null : slot);
         }
         if (body.machineType() != null) {
             sets.add("machine_type_code = ?");
@@ -216,11 +300,23 @@ public class AdminController {
         if (sets.isEmpty()) {
             throw ApiException.unprocessable("Không có trường nào để cập nhật.");
         }
-        args.add(code);
         Object id = tx.execute(s -> {
+            if (bay != null && bay > 0) {
+                requireSlotFree(targetArea, bay, slot, cur.get("id"));
+            }
+            Map<String, Object> audit = new LinkedHashMap<>();
+            audit.put("code", code);
+            if (moveArea) {
+                // Mã máy chứa mã khu -> chuyển khu là cấp mã mới; lịch sử bám theo machines.id nên không mất.
+                String newCode = nextMachineCode(machineKind(code, curArea), targetArea);
+                sets.add("code = ?");
+                args.add(newCode);
+                audit.put("newCode", newCode);
+            }
+            args.add(code);
             Map<String, Object> row = rows.require("máy " + code,
                     "UPDATE machines SET " + String.join(", ", sets) + " WHERE code = ? RETURNING id", args.toArray());
-            events.audit(user.id(), "machine.update", "machine", row.get("id"), trace(req), Map.of("code", code));
+            events.audit(user.id(), "machine.update", "machine", row.get("id"), trace(req), audit);
             return row.get("id");
         });
         return rows.one(MACHINE_SQL + " WHERE m.id = ?", id);

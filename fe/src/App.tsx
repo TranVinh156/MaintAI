@@ -8,13 +8,13 @@ import { AlertsPage } from '@/features/alerts/AlertsPage';
 import { ChecklistPage } from '@/features/alerts/ChecklistPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { HistoryPage } from '@/features/history/HistoryPage';
-import { MachineSheet } from '@/features/machines/MachineSheet';
 import { MonitorPage } from '@/features/monitor/MonitorPage';
 import { OverviewPage } from '@/features/overview/OverviewPage';
 import { ReferenceDialog } from '@/features/reference/ReferenceDialog';
 import { TaskDetailPage } from '@/features/tasks/TaskDetailPage';
 import { TaskListPage } from '@/features/tasks/TaskListPage';
 import { WorkflowDialog } from '@/features/workflow/WorkflowDialog';
+import { MachineDetailPage } from '@/features/machines/MachineDetailPage';
 import { MachinesPage } from '@/features/machines/MachinesPage';
 import { MyShiftsPage } from '@/features/my-shifts/MyShiftsPage';
 import { ShiftReportPage } from '@/features/reports/ShiftReportPage';
@@ -36,6 +36,7 @@ const PAGES: Record<Page, ComponentType> = {
   'work-order-detail': WorkOrderDetailPage,
   shifts: ShiftsPage,
   machines: MachinesPage,
+  'machine-detail': MachineDetailPage,
   staff: StaffPage,
   reports: ShiftReportPage,
   'my-shifts': MyShiftsPage,
@@ -56,7 +57,6 @@ function Workspace() {
         )}
         <CurrentPage />
       </AppShell>
-      <MachineSheet />
       <WorkflowDialog />
       <ReferenceDialog />
     </>

@@ -88,6 +88,10 @@ public final class Mappers {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", r.get("code"));
         out.put("area", r.get("area_name"));
+        // Vị trí trên mặt bằng khu (V008): dãy + vị trí trong dãy; null = chưa xếp vị trí.
+        out.put("areaCode", r.get("area_code"));
+        out.put("bay", r.get("layout_bay"));
+        out.put("slot", r.get("layout_slot"));
         out.put("status", machineStatus((String) r.get("status"), Boolean.TRUE.equals(r.get("in_shift"))));
         out.put("riskScore", pct((Number) r.get("risk_score")));
         out.put("prediction", prediction);

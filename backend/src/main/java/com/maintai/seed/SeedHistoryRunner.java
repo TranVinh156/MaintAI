@@ -41,10 +41,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * tác người dùng đi qua {@link WorkflowService} (fn_alert_transition). Dữ liệu mock vì vậy tuân thủ mọi bất biến của
  * DB và dự đoán là kết quả thật của model. Kịch bản khớp dữ liệu mẫu của FE (fe/src/App.tsx):
  * <pre>
- *  CNC-04 TWF -> đã giao Khu A, chờ tiếp nhận     CNC-19 HDF -> đã giao Khu B
- *  CNC-07 TWF -> KTV xử lý xong, đã đóng           CNC-34 PWF -> mới, chưa ai nhận
- *  CNC-49 OSF -> KTV Khu D đang xử lý              CNC-44     -> KTV đánh dấu cảnh báo sai
- *  CNC-18     -> mất kết nối                       CNC-25     -> bản ghi lỗi (data quality), đã chuyển cấp
+ *  CNCA0004 TWF -> đã giao Khu A, chờ tiếp nhận   CNCB0004 HDF -> đã giao Khu B
+ *  CNCA0007 TWF -> KTV xử lý xong, đã đóng         CNCC0004 PWF -> mới, chưa ai nhận
+ *  CNCD0004 OSF -> KTV Khu D đang xử lý            CNCC0014     -> KTV đánh dấu cảnh báo sai
+ *  CNCB0003     -> mất kết nối                     CNCB0010     -> bản ghi lỗi (data quality), đã chuyển cấp
  * </pre>
  * Idempotent: bỏ qua nếu DB đã có bản ghi cảm biến (SEED_FORCE=true để thêm).
  */
@@ -56,12 +56,12 @@ public class SeedHistoryRunner implements ApplicationRunner {
     private static final Map<String, String[]> SCENARIOS = new LinkedHashMap<>();
 
     static {
-        SCENARIOS.put("CNC-04", new String[] {"TWF", "assign"});
-        SCENARIOS.put("CNC-07", new String[] {"TWF", "complete"});
-        SCENARIOS.put("CNC-19", new String[] {"HDF", "assign"});
-        SCENARIOS.put("CNC-34", new String[] {"PWF", "open"});
-        SCENARIOS.put("CNC-49", new String[] {"OSF", "in_progress"});
-        SCENARIOS.put("CNC-44", new String[] {null, "false_alarm"});
+        SCENARIOS.put("CNCA0004", new String[] {"TWF", "assign"});
+        SCENARIOS.put("CNCA0007", new String[] {"TWF", "complete"});
+        SCENARIOS.put("CNCB0004", new String[] {"HDF", "assign"});
+        SCENARIOS.put("CNCC0004", new String[] {"PWF", "open"});
+        SCENARIOS.put("CNCD0004", new String[] {"OSF", "in_progress"});
+        SCENARIOS.put("CNCC0014", new String[] {null, "false_alarm"});
     }
 
     private final JdbcTemplate jdbc;
@@ -123,7 +123,7 @@ public class SeedHistoryRunner implements ApplicationRunner {
             String type = String.valueOf(m.get("type"));
             areaOf.put(code, (String) m.get("area"));
             long seq = ((Number) m.get("last_seq")).longValue();
-            boolean stale = "CNC-18".equals(code);
+            boolean stale = "CNCB0003".equals(code);
             List<Ai4iDataset.Row> normal = data.pool(type, false);
             for (int i = steps; i > 0; i--) {
                 if (stale && i <= 3) {
@@ -146,7 +146,7 @@ public class SeedHistoryRunner implements ApplicationRunner {
                     alerts.put(code, (String) alert.get("id"));
                 }
                 log.info("{}: {} -> {}", code, ((Map<?, ?>) out.get("prediction")).get("alertLevel"), alert == null ? "-" : alert.get("id"));
-            } else if ("CNC-25".equals(code)) {
+            } else if ("CNCB0010".equals(code)) {
                 Map<String, Object> bad = new LinkedHashMap<>(normal.get(rng.nextInt(normal.size())).values());
                 bad.remove("torqueNm");
                 Map<String, Object> out = send(code, seq + 1, null, now.minusMinutes(3), bad);
@@ -155,7 +155,7 @@ public class SeedHistoryRunner implements ApplicationRunner {
                 alerts.put(code, (String) alert.get("id"));
             } else if (stale) {
                 alerts.put(code, tx.execute(s -> {
-                    Long mid = jdbc.queryForObject("SELECT id FROM machines WHERE code = 'CNC-18'", Long.class);
+                    Long mid = jdbc.queryForObject("SELECT id FROM machines WHERE code = 'CNCB0003'", Long.class);
                     jdbc.query("SELECT fn_machine_set_status(?::bigint, 'STALE', 'mock: mất kết nối', ?::uuid)", rs -> null,
                             mid, UUID.randomUUID());
                     Long alertId = jdbc.queryForObject(
@@ -183,7 +183,7 @@ public class SeedHistoryRunner implements ApplicationRunner {
             List<String> checklist = ((List<Map<String, Object>>) workflow.alertChecklist(alertCode).get("items"))
                     .stream().map(i -> (String) i.get("id")).toList();
             Map<String, Object> wo = workflow.assign(alertCode, area, "Kiểm tra và xử lý " + machine, checklist,
-                    "CNC-04".equals(machine) ? "Ưu tiên kiểm tra trước khi kết thúc ca." : "", leads.get(area), UUID.randomUUID());
+                    "CNCA0004".equals(machine) ? "Ưu tiên kiểm tra trước khi kết thúc ca." : "", leads.get(area), UUID.randomUUID());
             String woCode = (String) wo.get("id");
             switch (action) {
                 case "in_progress" -> workflow.acknowledge(woCode, techs.get(area), UUID.randomUUID());
@@ -201,8 +201,8 @@ public class SeedHistoryRunner implements ApplicationRunner {
             }
             log.info("{} {} -> {} ({})", machine, alertCode, woCode, action);
         }
-        if (alerts.containsKey("CNC-25")) {
-            workflow.escalate(alerts.get("CNC-25"), "Bản ghi thiếu mô-men xoắn, cần kiểm tra cảm biến.", leads.get("Khu B"),
+        if (alerts.containsKey("CNCB0010")) {
+            workflow.escalate(alerts.get("CNCB0010"), "Bản ghi thiếu mô-men xoắn, cần kiểm tra cảm biến.", leads.get("Khu B"),
                     UUID.randomUUID());
         }
         Map<String, Object> n = jdbc.queryForMap("""

@@ -10,7 +10,7 @@ import { ALL_AREAS, COMPACT_TABLE_QUERY, DEFAULT_AREA } from '@/lib/constants';
 import { formatRisk } from '@/lib/status';
 
 export function MonitorPage() {
-  const { machines, filterArea, setFilterArea, setMachine, expandedMonitorId, setExpandedMonitorId } = useWorkspace();
+  const { machines, filterArea, setFilterArea, openMachine, expandedMonitorId, setExpandedMonitorId } = useWorkspace();
   const visible = machines.filter(m => filterArea === ALL_AREAS || m.area === filterArea);
   return (
     <>
@@ -45,7 +45,7 @@ export function MonitorPage() {
                     <TableCell>{m.prediction}</TableCell>
                     <TableCell>{formatRisk(m.riskScore)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="link" size="sm" onClick={e => { e.stopPropagation(); setMachine(m); }}>Chi tiết</Button>
+                      <Button variant="link" size="sm" onClick={e => { e.stopPropagation(); openMachine(m.id); }}>Chi tiết</Button>
                     </TableCell>
                   </TableRow>
                   {expanded && (
@@ -54,7 +54,7 @@ export function MonitorPage() {
                         <div className="flex flex-wrap items-center gap-6">
                           <div className="grid gap-1"><span className="text-xs text-muted-foreground">Tốc độ quay</span><b className="font-medium">{m.sensor.rotationalSpeed} vòng/phút</b></div>
                           <div className="grid gap-1"><span className="text-xs text-muted-foreground">Mô-men xoắn</span><b className="font-medium">{m.sensor.torque.toFixed(1)} Nm</b></div>
-                          <Button variant="outline" size="sm" className="ml-auto" onClick={() => setMachine(m)}>Xem thông số đầy đủ</Button>
+                          <Button variant="outline" size="sm" className="ml-auto" onClick={() => openMachine(m.id)}>Xem thông số đầy đủ</Button>
                         </div>
                       </TableCell>
                     </TableRow>

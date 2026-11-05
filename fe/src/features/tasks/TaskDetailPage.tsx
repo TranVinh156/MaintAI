@@ -117,7 +117,7 @@ function RecordsPanel() {
 }
 
 export function TaskDetailPage() {
-  const { currentOrder, machines, setMachine, go, detailTab, setDetailTab } = useWorkspace();
+  const { currentOrder, openMachine, go, detailTab, setDetailTab } = useWorkspace();
   if (!currentOrder) return <NoSelection />;
 
   // Chưa tiếp nhận: chỉ hiện thông tin + nút Tiếp nhận. Tab checklist: một cột, thông tin ở trên.
@@ -131,7 +131,7 @@ export function TaskDetailPage() {
       <PageHeader
         title={currentOrder.title}
         description={<>
-          <Button variant="link" size="sm" className="font-semibold text-foreground" onClick={() => setMachine(machines.find(m => m.id === currentOrder.machineId) ?? null)}>
+          <Button variant="link" size="sm" className="font-semibold text-foreground" onClick={() => openMachine(currentOrder.machineId)}>
             {currentOrder.machineId}<ChevronRight className="size-3.5" />
           </Button>
           <span> · {currentOrder.area} · {currentOrder.id}</span>

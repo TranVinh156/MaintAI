@@ -12,8 +12,13 @@ export interface SensorValues {
 }
 
 export interface Machine {
+  /** Mã máy = loại + khu + số thứ tự, ví dụ CNCA0001. */
   id: string;
   area: string;
+  /** Dãy máy trên mặt bằng khu (1 = dãy sát lối đi chính); null = chưa xếp vị trí. */
+  bay: number | null;
+  /** Vị trí trong dãy, đếm từ đầu hồi phía dock nhập/xuất. */
+  slot: number | null;
   status: MachineStatus;
   riskScore: number | null;
   prediction: 'Bình thường' | 'Hỏng hóc' | 'Chưa có dự đoán';
@@ -143,12 +148,15 @@ export interface AdminMachine {
   locationNote: string | null;
   notes: string | null;
   criticality: Criticality;
+  bay: number | null;
+  slot: number | null;
   openAlerts: number;
   openWorkOrders: number;
 }
 
 export interface MachineInput {
-  code?: string;
+  /** Loại máy — tiền tố mã (CNC). Chỉ dùng khi tạo; số thứ tự do backend cấp. */
+  kind?: string;
   areaCode: string;
   machineType: 'L' | 'M' | 'H';
   commissionedOn?: string | null;
@@ -159,6 +167,9 @@ export interface MachineInput {
   locationNote?: string;
   notes?: string;
   criticality: Criticality;
+  /** null khi tạo = chưa xếp vị trí. Khi sửa gửi 0/0 để bỏ vị trí. */
+  bay?: number | null;
+  slot?: number | null;
 }
 
 export interface PmPlan {

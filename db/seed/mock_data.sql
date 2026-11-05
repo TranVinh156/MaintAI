@@ -182,7 +182,7 @@ SELECT m.id, t.id, 'PM tuần · ' || m.code, 7, current_date + (m.id % 7)::int,
        (SELECT id FROM users WHERE username = 'truongca.a')
 FROM machines m
 JOIN checklist_templates t ON t.code = 'CHK-GENERAL'
-WHERE m.code IN ('CNC-01', 'CNC-16', 'CNC-31', 'CNC-46')
+WHERE m.code IN ('CNCA0001', 'CNCB0001', 'CNCC0001', 'CNCD0001')
   AND NOT EXISTS (SELECT 1 FROM pm_plans p WHERE p.machine_id = m.id);
 
 -- =============================================================================
@@ -190,14 +190,14 @@ WHERE m.code IN ('CNC-01', 'CNC-16', 'CNC-31', 'CNC-46')
 -- =============================================================================
 
 -- Hồ sơ máy: hãng/model luân phiên, cứ 6 máy có 1 máy hạng A, cứ 5 máy có 1 máy hạng C.
+-- Vị trí trên mặt bằng nằm ở layout_bay/layout_slot (demo_data.sql), không ghi vào location_note.
 UPDATE machines m
-   SET name = 'Máy phay CNC ' || substr(m.code, 5),
+   SET name = 'Máy phay CNC ' || m.code,
        manufacturer = (ARRAY['DMG Mori', 'Haas', 'Mazak', 'Okuma'])[n % 4 + 1],
        model = (ARRAY['DMU 50', 'VF-2', 'VCN-430A', 'Genos M560'])[n % 4 + 1],
-       serial_no = 'SN-' || replace(m.code, '-', '') || '-24',
-       location_note = 'Dãy ' || chr(65 + (n - 1) / 6) || ', vị trí ' || ((n - 1) % 6 + 1),
+       serial_no = 'SN-' || m.code || '-24',
        criticality = CASE WHEN n % 6 = 1 THEN 'A' WHEN n % 5 = 0 THEN 'C' ELSE 'B' END
-  FROM (SELECT id, substr(code, 5)::int AS n FROM machines WHERE code ~ '^CNC-[0-9]+$') x
+  FROM (SELECT id, row_number() OVER (ORDER BY area_id, code)::int AS n FROM machines WHERE code ~ '^CNC[A-Z0-9]+[0-9]{4}$') x
  WHERE m.id = x.id AND m.name IS NULL;
 
 -- Mã nhân viên và chức danh.

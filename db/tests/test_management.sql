@@ -57,7 +57,7 @@ GRANT EXECUTE ON FUNCTION test_util.named_work_order(bigint, smallint, bigint, b
 -- ---------------------------------------------------------------------------
 -- Fixture
 -- ---------------------------------------------------------------------------
-SELECT id AS m4 FROM machines WHERE code = 'CNC-04' \gset
+SELECT id AS m4 FROM machines WHERE code = 'CNCA0004' \gset
 SELECT id AS area_a FROM areas WHERE code = 'A' \gset
 SELECT id AS area_b FROM areas WHERE code = 'B' \gset
 SELECT id AS u_ktv FROM users WHERE username = 'ktv.an' \gset
@@ -250,7 +250,7 @@ SELECT test_util.ok((SELECT count(*) = 0 FROM fn_on_duty(:area_a::smallint, time
                     'fn_on_duty: hết giờ ca thì không còn trực');
 
 INSERT INTO shift_handovers (shift_id, handed_by, note, open_items)
-VALUES (:sh_a, :u_lead, 'Bàn giao: CNC-04 đang chờ phụ tùng', '[{"type":"work_order","id":"CV-0001"}]');
+VALUES (:sh_a, :u_lead, 'Bàn giao: CNCA0004 đang chờ phụ tùng', '[{"type":"work_order","id":"CV-0001"}]');
 SELECT test_util.expect_error(format($q$
   INSERT INTO shift_handovers (shift_id, handed_by, note) VALUES (%s, %s, 'lần 2')$q$, :sh_a, :u_lead),
   '23505', 'mỗi ca bàn giao một lần');

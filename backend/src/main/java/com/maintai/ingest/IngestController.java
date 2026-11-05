@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * UC12 — Gửi dữ liệu cảm biến (Sensor simulator → Nginx → Server).
  *
- * <p>Body: {@code {"machineId":"CNC-04","seq":1,"measuredAt"?:ISO-8601,"sourceRowId"?:int,
+ * <p>Body: {@code {"machineId":"CNCA0004","seq":1,"measuredAt"?:ISO-8601,"sourceRowId"?:int,
  * "values":{"airTemperatureK","processTemperatureK","rotationalSpeedRpm","torqueNm","toolWearMin"}}}.
  * Sai cấu trúc phong bì (thiếu máy, seq âm, values không phải object...) => 422. Sai bên trong "values" KHÔNG
  * phải lỗi API: đó là việc của data contract — bản ghi lỗi vẫn được lưu làm bằng chứng và gắn cờ (FR-08).

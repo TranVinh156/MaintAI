@@ -23,9 +23,9 @@ def expect_state(c, sql, params, state):
 
 @pytest.fixture
 def fresh_alert(conn):
-    close_all_open_alerts(conn, "CNC-12")
+    close_all_open_alerts(conn, "CNCA0012")
     with as_role(conn, "maintai_api"):
-        aid, is_new = open_alert(conn, "CNC-12")
+        aid, is_new = open_alert(conn, "CNCA0012")
     assert is_new
     return aid
 
@@ -44,7 +44,7 @@ def test_happy_path_open_ack_progress_resolve(conn, fresh_alert):
 
 def test_dedupe_merges_repeat_hit(conn, fresh_alert):
     with as_role(conn, "maintai_api"):
-        aid2, is_new = open_alert(conn, "CNC-12")
+        aid2, is_new = open_alert(conn, "CNCA0012")
     assert (aid2, is_new) == (fresh_alert, False)
     assert scalar(conn, "SELECT hit_count FROM v_alert_queue WHERE id = %s", (fresh_alert,)) == 2
 
@@ -118,7 +118,7 @@ def test_reopen_after_close_creates_new_alert(conn, fresh_alert):
     with as_role(conn, "maintai_api"):
         transition(conn, fresh_alert, 1, "ACKNOWLEDGED", lead)
         transition(conn, fresh_alert, 2, "RESOLVED", lead, None, "NOT_CHECKED")
-        aid2, is_new = open_alert(conn, "CNC-12")
+        aid2, is_new = open_alert(conn, "CNCA0012")
     assert is_new and aid2 != fresh_alert
 
 
@@ -145,7 +145,7 @@ def test_machine_overview_covers_fe_machine(conn):
 
 def test_machine_without_data_is_not_shown_as_normal(conn):
     """FR-08: máy chưa có dữ liệu phải là UNKNOWN, không bao giờ NORMAL."""
-    mid = machine_id(conn, "CNC-56")
+    mid = machine_id(conn, "CNCD0011")
     if scalar(conn, "SELECT count(*) FROM sensor_readings WHERE machine_id = %s", (mid,)):
-        pytest.skip("CNC-56 đã có dữ liệu trong seed")
+        pytest.skip("CNCD0011 đã có dữ liệu trong seed")
     assert scalar(conn, "SELECT status FROM v_machine_overview WHERE id = %s", (mid,)) == "UNKNOWN"

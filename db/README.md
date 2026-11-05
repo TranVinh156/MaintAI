@@ -13,6 +13,7 @@ db/
 ├── migrations/V005__machines_work_orders.sql  hồ sơ máy, ưu tiên/hạn công việc, work_order_events (trigger), v_pm_due theo kỳ
 ├── migrations/V006__staff_skills_shifts.sql   kỹ năng + chứng chỉ (chặn cứng), ghi users qua fn_user_save, ca trực, fn_on_duty
 ├── migrations/V007__absences_labor.sql        nghỉ phép, giờ công
+├── migrations/V008__machine_codes_layout.sql  mã máy <loại><khu><4 số> (CNCA0001), vị trí dãy/ô trên mặt bằng xưởng
 ├── seed/reference_data.sql                dữ liệu tra cứu bắt buộc (idempotent)
 ├── seed/demo_data.sql                     4 khu, 47 máy như FE; model/policy thật từ ml/models
 ├── seed/mock_data.sql                     CHỈ DEV: mật khẩu demo, đủ 20 người dùng, API key simulator, KB cho 4 loại

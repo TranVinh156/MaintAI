@@ -2,13 +2,22 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api, apiConfigured, setAccessToken } from '@/api';
-import type { Alert, BackendRole, Machine, MaintenanceBriefPayload, MaintenanceReference, Priority, Role, WorkOrder } from '@/domain';
+import type { Alert, BackendRole, MaintenanceBriefPayload, MaintenanceReference, Priority, Role, WorkOrder } from '@/domain';
 import { ALL_AREAS, DEFAULT_AREA } from '@/lib/constants';
 import { defaultChecklist, initialAlerts, initialMachines, initialMaintenanceBrief, initialWork } from '@/mocks/demo-data';
 
 export type Page = 'overview' | 'alerts' | 'alert-detail' | 'checklist' | 'history' | 'tasks' | 'task-detail' | 'monitor'
   // Phân hệ quản lý
-  | 'work-orders' | 'work-order-detail' | 'shifts' | 'machines' | 'staff' | 'reports' | 'my-shifts';
+  | 'work-orders' | 'work-order-detail' | 'shifts' | 'machines' | 'machine-detail' | 'staff' | 'reports' | 'my-shifts';
+
+/** Tab của trang máy. Chỉ "monitor" dùng được cho KTV (hồ sơ máy là API của trưởng ca). */
+export type MachineTab = 'monitor' | 'info' | 'work' | 'alerts' | 'pm';
+
+/** Nhãn nút "quay lại" trên trang máy, theo trang đã mở nó. */
+const BACK_LABEL: Partial<Record<Page, string>> = {
+  overview: 'Tổng quan', machines: 'Máy móc', monitor: 'Giám sát thiết bị', 'task-detail': 'Công việc',
+  'work-order-detail': 'Công việc', 'alert-detail': 'Cảnh báo', alerts: 'Cảnh báo', tasks: 'Danh sách việc',
+};
 
 /** Sự kiện SSE làm mới dữ liệu (vận hành + quản lý). */
 const REFRESH_EVENTS = ['reading.ingested', 'alert.updated', 'work_order.created', 'work_order.updated', 'brief.updated', 'machine.stale', 'shift.updated'];
@@ -38,7 +47,9 @@ function useWorkspaceState() {
   const [machines, setMachines] = useState(initialMachines);
   const [alerts, setAlerts] = useState(initialAlerts);
   const [orders, setOrders] = useState(initialWork);
-  const [machine, setMachine] = useState<Machine | null>(null);
+  const [machineCode, setMachineCode] = useState<string | null>(null);
+  const [machineTab, setMachineTab] = useState<MachineTab>('monitor');
+  const [machineReturn, setMachineReturn] = useState<{ page: Page; path: string; label: string }>({ page: 'overview', path: '/truong-ca/tong-quan', label: 'Tổng quan' });
   const [expandedMonitorId, setExpandedMonitorId] = useState<string | null>(null);
   const [alertId, setAlertId] = useState('CB-0004');
   const [orderId, setOrderId] = useState('CV-0021');
@@ -153,7 +164,7 @@ function useWorkspaceState() {
     setPage(r === 'supervisor' ? 'overview' : 'tasks');
     navigate(r === 'supervisor' ? '/truong-ca/tong-quan' : '/ky-thuat-vien/cong-viec');
   };
-  const logout = () => { setAccessToken(null); setRole(null); setBackendRole(null); setMachine(null); setPage('overview'); navigate('/'); };
+  const logout = () => { setAccessToken(null); setRole(null); setBackendRole(null); setMachineCode(null); setPage('overview'); navigate('/'); };
   const isAdmin = backendRole === 'admin';
   /** Trưởng ca / admin: tạo, giao, giao lại, huỷ công việc; xếp ca. */
   const isLead = backendRole === 'shift_lead' || backendRole === 'admin';
@@ -161,6 +172,17 @@ function useWorkspaceState() {
   /** Cập nhật/thêm một công việc vào danh sách chung ngay sau thao tác quản lý (SSE sẽ đồng bộ lại sau). */
   const upsertOrder = (order: WorkOrder) =>
     setOrders(prev => (prev.some(o => o.id === order.id) ? prev.map(o => (o.id === order.id ? order : o)) : [order, ...prev]));
+
+  /** Trang máy (cả màn hình). Nhớ trang đang đứng để nút quay lại đưa về đúng chỗ. */
+  const openMachine = (code: string, tab: MachineTab = 'monitor') => {
+    if (page !== 'machine-detail') {
+      setMachineReturn({ page, path: window.location.pathname, label: BACK_LABEL[page] ?? 'Quay lại' });
+    }
+    setMachineCode(code);
+    setMachineTab(role === 'supervisor' ? tab : 'monitor');
+    go('machine-detail', `${role === 'technician' ? '/ky-thuat-vien' : '/truong-ca'}/may-moc/${code}`);
+  };
+  const closeMachine = () => go(machineReturn.page, machineReturn.path);
 
   const openWorkOrder = (code: string) => {
     setWorkOrderCode(code);
@@ -184,7 +206,7 @@ function useWorkspaceState() {
   };
   const openAlertForMachine = (machineId: string) => {
     const alert = alerts.find(x => x.machineId === machineId);
-    if (alert) { setMachine(null); openAlert(alert.id); }
+    if (alert) openAlert(alert.id);
   };
   const openChecklist = () => {
     if (!currentAlert) return;
@@ -307,12 +329,13 @@ function useWorkspaceState() {
     role, backendRole, userName, userId, isAdmin, isLead, userArea, login, logout, dataVersion,
     // điều hướng
     page, go, mobileNav, setMobileNav, workOrderCode, openWorkOrder,
+    machineCode, machineTab, setMachineTab, machineReturn, openMachine, closeMachine,
     // dữ liệu
     machines, alerts, orders, filteredMachines, filteredAlerts, apiError, upsertOrder,
     // bộ lọc
     filterArea, setFilterArea, alertFilter, setAlertFilter, search, setSearch,
     // lựa chọn hiện tại
-    machine, setMachine, expandedMonitorId, setExpandedMonitorId,
+    expandedMonitorId, setExpandedMonitorId,
     currentAlert, currentOrder, currentAssignment, assignmentLocked,
     openAlert, openAlertForMachine, openChecklist, openTask,
     // checklist & giao việc

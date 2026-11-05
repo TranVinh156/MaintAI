@@ -99,12 +99,12 @@ class DataContractTest {
     @ValueSource(strings = {
             "{\"seq\":1}",
             "{\"machineId\":null,\"seq\":1}",
-            "{\"machineId\":\"CNC-04\",\"seq\":-1}",
-            "{\"machineId\":\"CNC-04\",\"seq\":\"1\"}",
-            "{\"machineId\":\"CNC-04\",\"seq\":1.5}",
-            "{\"machineId\":\"CNC-04\",\"seq\":1,\"values\":\"x\"}",
-            "{\"machineId\":\"CNC-04\",\"seq\":1,\"measuredAt\":\"hôm qua\"}",
-            "{\"machineId\":\"CNC-04\",\"seq\":1,\"sourceRowId\":\"a\"}",
+            "{\"machineId\":\"CNCA0004\",\"seq\":-1}",
+            "{\"machineId\":\"CNCA0004\",\"seq\":\"1\"}",
+            "{\"machineId\":\"CNCA0004\",\"seq\":1.5}",
+            "{\"machineId\":\"CNCA0004\",\"seq\":1,\"values\":\"x\"}",
+            "{\"machineId\":\"CNCA0004\",\"seq\":1,\"measuredAt\":\"hôm qua\"}",
+            "{\"machineId\":\"CNCA0004\",\"seq\":1,\"sourceRowId\":\"a\"}",
             "[]"})
     void malformedEnvelopeIs422(String body) throws Exception {
         ApiException e = assertThrows(ApiException.class, () -> IngestController.parse(node(body)));
@@ -114,8 +114,8 @@ class DataContractTest {
     @Test
     void wellFormedEnvelope() throws Exception {
         HotPathService.Reading r = IngestController.parse(node(
-                "{\"machineId\":\"CNC-04\",\"seq\":7,\"measuredAt\":\"2026-11-04T07:00:00+07:00\",\"values\":" + OK + "}"));
-        assertEquals("CNC-04", r.machineCode());
+                "{\"machineId\":\"CNCA0004\",\"seq\":7,\"measuredAt\":\"2026-11-04T07:00:00+07:00\",\"values\":" + OK + "}"));
+        assertEquals("CNCA0004", r.machineCode());
         assertEquals(7, r.seq());
         assertTrue(r.values().isObject());
     }

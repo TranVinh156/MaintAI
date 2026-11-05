@@ -52,7 +52,7 @@ class GuardAndRetrievalTest {
     @Test
     void offlineLlmOutputPassesGuard() {
         List<Retrieval.Hit> h = hits("TWF");
-        Llm.Context ctx = new Llm.Context(1, 1, "CNC-04", "L", "TWF", "Mòn dụng cụ", List.of("Độ mòn dụng cụ"));
+        Llm.Context ctx = new Llm.Context(1, 1, "CNCA0004", "L", "TWF", "Mòn dụng cụ", List.of("Độ mòn dụng cụ"));
         Guard.Verdict v = Guard.check(new OfflineLlm().generate(ctx, h).brief(), h);
         assertTrue(v.acceptedSteps() >= 1);
         assertTrue(v.items().stream().allMatch(i -> "ACCEPTED".equals(i.verdict())));

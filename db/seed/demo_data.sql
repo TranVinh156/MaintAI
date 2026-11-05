@@ -16,15 +16,21 @@ CROSS JOIN generate_series(1, 6) d
 CROSS JOIN (VALUES (time '06:00', time '14:00'), (time '14:00', time '22:00')) s(start_time, end_time)
 ON CONFLICT DO NOTHING;
 
--- Số máy theo khu giống fe/src/App.tsx; loại máy phân bố xấp xỉ AI4I (L 50%, M 30%, H 20%).
-INSERT INTO machines (code, area_id, machine_type_code, commissioned_on)
-SELECT 'CNC-' || lpad(n::text, 2, '0'),
+-- Mã máy = loại + khu + số thứ tự (CNCA0001). Số máy và lưới mỗi khu khớp fe/src/lib/factory-layout.ts:
+-- 2 dãy/khu, dãy 1 sát lối đi chính; máy đánh số lần lượt dãy 1 rồi dãy 2, từ đầu hồi phía dock.
+-- Biến thể sản phẩm AI4I phân bố xấp xỉ L 50%, M 30%, H 20%.
+-- Máy đã có (DB cũ, đổi mã ở V008) chỉ được bổ sung vị trí khi còn trống.
+INSERT INTO machines (code, area_id, machine_type_code, commissioned_on, layout_bay, layout_slot)
+SELECT 'CNC' || r.area_code || lpad(n::text, 4, '0'),
        (SELECT id FROM areas WHERE code = r.area_code),
-       CASE WHEN n % 10 < 5 THEN 'L' WHEN n % 10 < 8 THEN 'M' ELSE 'H' END,
-       date '2024-01-01'
-FROM (VALUES ('A', 1, 12), ('B', 16, 25), ('C', 31, 44), ('D', 46, 56)) r(area_code, lo, hi)
-CROSS JOIN LATERAL generate_series(r.lo, r.hi) n
-ON CONFLICT (code) DO NOTHING;
+       CASE WHEN (n + r.offset_no) % 10 < 5 THEN 'L' WHEN (n + r.offset_no) % 10 < 8 THEN 'M' ELSE 'H' END,
+       date '2024-01-01',
+       (n - 1) / r.slots + 1,
+       (n - 1) % r.slots + 1
+FROM (VALUES ('A', 12, 6, 0), ('B', 10, 5, 15), ('C', 14, 7, 30), ('D', 11, 6, 45)) r(area_code, total, slots, offset_no)
+CROSS JOIN LATERAL generate_series(1, r.total) n
+ON CONFLICT (code) DO UPDATE SET layout_bay = EXCLUDED.layout_bay, layout_slot = EXCLUDED.layout_slot
+WHERE machines.layout_bay IS NULL;
 
 INSERT INTO users (username, full_name, role_code, home_area_id, phone_e164, password_hash) VALUES
   ('admin',       'Quản trị hệ thống', 'admin',       NULL, NULL, '!demo-invalid-hash'),

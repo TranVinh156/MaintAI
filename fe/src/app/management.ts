@@ -71,8 +71,25 @@ export function useAdminMachines(includeDecommissioned = false) {
   return { ...res, machines: res.data ?? [], save, decommission };
 }
 
-export function useMachineProfile(code: string | null) {
-  return useResource(() => api.getMachineProfile(code!), [code], code !== null);
+export function useMachineProfile(code: string | null, enabled = true) {
+  return useResource(() => api.getMachineProfile(code!), [code], code !== null && enabled);
+}
+
+/** Trang máy: hồ sơ + sửa / ngừng sử dụng. Đổi khu => backend cấp mã mới, trang chuyển sang mã đó. */
+export function useMachineAdmin(code: string | null, enabled: boolean) {
+  const { openMachine, machineTab } = useWorkspace();
+  const profile = useMachineProfile(code, enabled);
+  const save = async (_code: string | null, input: MachineInput) => {
+    const r = await run(() => api.updateMachine(code!, input), m => (m.code === code ? `Đã cập nhật ${m.code}.` : `Đã chuyển máy, mã mới ${m.code}.`));
+    if (r) { if (r.code !== code) openMachine(r.code, machineTab); else profile.reload(); }
+    return r;
+  };
+  const decommission = async () => {
+    const r = await run(() => api.decommissionMachine(code!), `Đã ngừng sử dụng ${code}.`);
+    if (r) profile.reload();
+    return r;
+  };
+  return { ...profile, save, decommission };
 }
 
 export function useAreas() {
