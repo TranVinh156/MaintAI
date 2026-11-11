@@ -1,5 +1,7 @@
 """Nạp, kiểm tra chất lượng và chia dữ liệu AI4I theo protocol chung."""
+import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -87,10 +89,41 @@ def make_splits(df: pd.DataFrame, seed: int = config.RANDOM_STATE) -> Split:
     return Split(train=train.reset_index(drop=True), val=val.reset_index(drop=True), test=test.reset_index(drop=True))
 
 
-def load_split(seed: int = config.RANDOM_STATE) -> tuple[Split, dict]:
-    """Nạp dữ liệu, chia, và trả về kèm thống kê kiểm soát."""
+def splits_from_file(df: pd.DataFrame, split_path) -> Split:
+    """Chia theo file protocol chung: CSV hai cột UDI, split (train | val | test).
+
+    Mọi UDI phải có mặt đúng một lần; thiếu hoặc thừa đều là lỗi, không tự đoán.
+    """
+    spec = pd.read_csv(split_path)
+    if set(spec.columns) != {"UDI", "split"}:
+        raise ValueError(f"file chia dữ liệu phải có đúng hai cột UDI, split: {list(spec.columns)}")
+    if spec["UDI"].duplicated().any():
+        raise ValueError("file chia dữ liệu có UDI trùng")
+    if set(spec["UDI"]) != set(df["UDI"]):
+        raise ValueError("file chia dữ liệu không phủ đúng các UDI của dataset")
+    bad = set(spec["split"]) - {"train", "val", "test"}
+    if bad:
+        raise ValueError(f"giá trị split không hợp lệ: {sorted(bad)}")
+    merged = df.merge(spec, on="UDI", how="left", validate="one_to_one")
+    part = {name: merged[merged["split"] == name].drop(columns="split").reset_index(drop=True)
+            for name in ("train", "val", "test")}
+    return Split(**part)
+
+
+def split_source(seed: int = config.RANDOM_STATE, split_path=None) -> dict:
+    """Mô tả protocol chia đã dùng, ghi vào model card và báo cáo để đối chiếu."""
+    if split_path is None:
+        return {"type": "random_stratified", "seed": seed, **config.SPLIT}
+    return {"type": "file", "sha256": hashlib.sha256(Path(split_path).read_bytes()).hexdigest()}
+
+
+def load_split(seed: int = config.RANDOM_STATE, split_path=None) -> tuple[Split, dict]:
+    """Nạp dữ liệu, chia, và trả về kèm thống kê kiểm soát.
+
+    Có split_path thì dùng file protocol chung; không có thì chia ngẫu nhiên phân tầng 60/20/20.
+    """
     raw = load_raw()
-    splits = make_splits(raw, seed)
+    splits = make_splits(raw, seed) if split_path is None else splits_from_file(raw, split_path)
     stats = {
         "n_total": len(raw),
         "n_failure": int(raw[config.TARGET].sum()),
@@ -102,5 +135,6 @@ def load_split(seed: int = config.RANDOM_STATE) -> tuple[Split, dict]:
         "failures_val": int(splits.val[config.TARGET].sum()),
         "failures_test": int(splits.test[config.TARGET].sum()),
         "seed": seed,
+        "split_source": split_source(seed, split_path),
     }
     return splits, stats

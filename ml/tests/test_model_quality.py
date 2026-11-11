@@ -84,7 +84,7 @@ class TestSlices:
         n = int(mask.sum())
         recall = float(pred[mask].mean()) if n else float("nan")
         if n < SLICE_MIN_N:
-            warnings.warn(f"slice {name}: chỉ {n} ca hỏng, recall {recall:.2f} chưa đủ mẫu để làm cổng")
+            warnings.warn(f"slice {name}: chỉ {n} ca hỏng, recall {recall:.2f} chưa đủ mẫu để làm cổng", stacklevel=2)
             return
         assert recall >= SLICE_MIN_RECALL, f"slice {name}: recall {recall:.3f} với n={n}"
 

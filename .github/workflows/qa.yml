@@ -121,8 +121,14 @@ jobs:
           cache-dependency-path: ml/requirements*.txt
       - name: Cài phụ thuộc (giống image dịch vụ + công cụ test)
         run: pip install -q -r requirements-test.txt
-      - name: Bậc 1–2 + cổng chất lượng model
-        run: python -m pytest tests -p no:cacheprovider -rw --junitxml=test-reports/junit.xml -o junit_family=xunit2
+      - name: Bậc 0 — lint (ruff)
+        run: ruff check .
+      - name: Bậc 1–2 + cổng chất lượng model, kèm coverage
+        run: coverage run --data-file=test-reports/.coverage --source=src,serve -m pytest tests -p no:cacheprovider -rw --junitxml=test-reports/junit.xml -o junit_family=xunit2
+      - name: Ngưỡng coverage (chỉ được tăng)
+        run: |
+          coverage report --data-file=test-reports/.coverage --fail-under=90
+          coverage html --data-file=test-reports/.coverage -d test-reports/coverage-html
       - name: Báo cáo ML
         if: always()
         uses: actions/upload-artifact@v4
