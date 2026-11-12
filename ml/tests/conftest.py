@@ -2,6 +2,7 @@
 
 Model, policy và dữ liệu chỉ nạp một lần cho cả phiên test (scope="session").
 Chạy: cd ml && python -m pytest tests
+      bỏ test train lại toàn bộ khi sửa nhanh ở máy: python -m pytest tests -m "not slow"   (CI luôn chạy đủ)
 """
 import json
 
@@ -9,7 +10,11 @@ import pytest
 
 from src import config
 from src.data import engineer_features, load_raw, load_split
-from src.predict import _load
+from src.predict import _load, active_models_dir
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: train lại toàn bộ mô hình; CI luôn chạy, máy dev có thể bỏ bằng -m 'not slow'")
 
 
 @pytest.fixture(scope="session")
@@ -25,12 +30,12 @@ def splits():
 
 @pytest.fixture(scope="session")
 def card():
-    return json.loads((config.MODELS_DIR / "model_card.json").read_text(encoding="utf-8"))
+    return json.loads((active_models_dir() / "model_card.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="session")
 def policy():
-    return json.loads((config.MODELS_DIR / "policy.json").read_text(encoding="utf-8"))
+    return json.loads((active_models_dir() / "policy.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="session")

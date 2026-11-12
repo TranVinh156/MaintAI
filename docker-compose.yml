@@ -65,6 +65,9 @@ services:
   ml:        # ML Component: bọc ml/src/predict.py (model scikit-learn)
     build: ./ml
     restart: unless-stopped
+    environment:
+      # Rollback: MODEL_VERSION=<phiên bản cũ> docker compose up -d ml   (docs/trien-khai-ml.md)
+      MODEL_VERSION: ${MODEL_VERSION:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
       interval: 5s

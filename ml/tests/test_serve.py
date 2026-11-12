@@ -115,3 +115,32 @@ class TestLatency:
             ms.append((time.perf_counter() - t0) * 1000)
         p95 = float(np.percentile(ms, 95))
         assert p95 <= MAX_P95_MS, f"p95 {p95:.1f} ms (explain={explain})"
+
+
+class TestPredictBatch:
+    """/predict_batch (Ch. 10: gộp nhiều dự đoán vào một lần gọi) phải cho đúng kết quả như /predict."""
+
+    def test_matches_single_calls(self, client, splits):
+        cols = ["Type", *serve.SENSOR_FEATURES]
+        records = [{k: (v.item() if hasattr(v, "item") else v) for k, v in r.items()}
+                   for r in splits.test[cols].head(50).to_dict("records")]
+        records += [HDF_RECORD, {**RECORD, "Torque [Nm]": None}]
+        body = client.post("/predict_batch", json={"records": records}).json()
+        assert body["count"] == len(records)
+        for rec, got in zip(records, body["results"], strict=True):
+            single = predict(client, rec)
+            single.pop("explanations")
+            assert got == single
+
+    def test_bad_record_does_not_spoil_batch(self, client):
+        out = client.post("/predict_batch", json={"records": [RECORD, {"Type": "X"}, RECORD]}).json()["results"]
+        assert [r["status"] for r in out] == ["OK", "UNRELIABLE", "OK"]
+        assert out[1]["prediction"] is None and out[0] == out[2]
+
+    def test_all_bad_records(self, client):
+        out = client.post("/predict_batch", json={"records": [{}, {"Type": "L"}]}).json()["results"]
+        assert all(r["status"] == "UNRELIABLE" and r["risk_score"] is None for r in out)
+
+    @pytest.mark.parametrize("n", [0, serve.MAX_BATCH + 1])
+    def test_batch_size_limits(self, client, n):
+        assert client.post("/predict_batch", json={"records": [RECORD] * n}).status_code == 422

@@ -12,6 +12,7 @@ Pipeline theo protocol chung:
 import hashlib
 import json
 import time
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -24,6 +25,7 @@ from sklearn.preprocessing import StandardScaler
 from . import config
 from .data import engineer_features, load_split
 from .policy import build_policy
+from .provenance import git_info, libraries
 
 MODELS = {
     "logistic_regression": lambda: Pipeline([
@@ -127,7 +129,7 @@ def train_failure_types(train_df, model_name):
     return mode_models
 
 
-def _version_hash(data_path, features, model_name, params, split_file_sha=None):
+def _version_hash(data_path, features, model_name, params, split_file_sha=None, seed=config.RANDOM_STATE):
     """Hash phiên bản MÔ HÌNH — không chứa ngưỡng.
 
     Ngưỡng thuộc policy (src/policy.py) có phiên bản riêng: thay ngưỡng là
@@ -141,7 +143,7 @@ def _version_hash(data_path, features, model_name, params, split_file_sha=None):
         "features": features,
         "model": model_name,
         "params": params,
-        "seed": config.RANDOM_STATE,
+        "seed": seed,
     }
     if split_file_sha:
         fields["split_file_sha256"] = split_file_sha
@@ -150,7 +152,12 @@ def _version_hash(data_path, features, model_name, params, split_file_sha=None):
     return h.hexdigest()[:8]
 
 
-def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE, split_path=None):
+def run(output_dir=None, seed=config.RANDOM_STATE, split_path=None):
+    """Train và ghi artifact vào output_dir. Mặc định runs/staging/: chưa qua đánh giá và cổng phát hành.
+
+    Muốn đưa vào kho models/<phiên bản>/ thì chạy cả pipeline: python -m src.pipeline
+    """
+    output_dir = Path(output_dir or config.RUNS_DIR / "staging")
     output_dir.mkdir(parents=True, exist_ok=True)
     splits, stats = load_split(seed, split_path)
     source = stats["split_source"]
@@ -173,7 +180,8 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE, split_path=None)
         k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v))
         for k, v in params.items()
     }
-    version = f"maintai-ml-{_version_hash(config.DATA_PATH, features, best_name, serializable_params, source.get('sha256'))}"
+    digest = _version_hash(config.DATA_PATH, features, best_name, serializable_params, source.get("sha256"), seed)
+    version = f"maintai-ml-{digest}"
 
     model_card = {
         "model_version": version,
@@ -199,6 +207,10 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE, split_path=None)
             "precision_at_alert": t["val_precision_at_alert"],
         },
         "sklearn_version": __import__("sklearn").__version__,
+        # Truy vết code và môi trường (Ch. 24); không vào model_version để cùng dữ liệu và tham số thì cùng tên
+        "code": git_info(),
+        "python_version": __import__("platform").python_version(),
+        "libraries": libraries(),
         "failure_type_models": {
             m: best_name for m in config.FAILURE_MODES
         },
@@ -235,4 +247,6 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
     ap = argparse.ArgumentParser(description="Huấn luyện mô hình MaintAI")
     ap.add_argument("--split", help="file protocol chung: CSV hai cột UDI, split (train|val|test)")
-    run(split_path=ap.parse_args().split)
+    ap.add_argument("--out", type=Path, help="thư mục ghi artifact; mặc định runs/staging/")
+    args = ap.parse_args()
+    run(output_dir=args.out, split_path=args.split)

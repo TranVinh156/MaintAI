@@ -11,6 +11,7 @@ from src import config, rules
 from src.data import engineer_features, load_raw, load_split, validate_record
 from src.policy import apply_policy, load_policy, policy_version_from
 from src.predict import predict, predict_and_decide
+from src.predict import active_models_dir
 from src.train import run as train_run
 
 
@@ -159,15 +160,16 @@ class TestPolicy:
         assert v1 != v0, "Đổi ngưỡng phải đổi policy_version"
 
     def test_model_card_has_no_thresholds(self):
-        card = __import__("json").loads((config.MODELS_DIR / "model_card.json").read_text(encoding="utf-8"))
+        card = __import__("json").loads((active_models_dir() / "model_card.json").read_text(encoding="utf-8"))
         assert "thresholds" not in card, "Ngưỡng phải nằm duy nhất trong policy.json"
         policy = load_policy()
         assert policy["derived_from"]["model_version"] == card["model_version"]
 
 
+@pytest.mark.slow
 class TestReproducibility:
     def test_same_seed_same_model_version_and_predictions(self, tmp_path):
-        card = json.loads((config.MODELS_DIR / "model_card.json").read_text(encoding="utf-8"))
+        card = json.loads((active_models_dir() / "model_card.json").read_text(encoding="utf-8"))
         policy = load_policy()
 
         out_dir = tmp_path / "models"

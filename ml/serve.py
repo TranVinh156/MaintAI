@@ -6,7 +6,11 @@ occlusion: thay từng đặc trưng cảm biến gốc bằng trung vị của 
 risk_score giảm đi. Đây là xấp xỉ, không phải SHAP: không cần thêm thư viện, đủ để kỹ thuật
 viên biết đại lượng nào đẩy rủi ro lên, và chỉ tính khi được yêu cầu.
 
+Phiên bản mô hình chọn khi khởi động theo src/registry.py: biến MODEL_VERSION, rồi models/registry.json,
+rồi các file đặt thẳng trong models/. Phiên bản không hợp lệ thì dịch vụ dừng ngay khi khởi động.
+
 Chạy:  uvicorn serve:app --port 8001   (trong thư mục ml/)
+       MODEL_VERSION=maintai-ml-b0f0d488 uvicorn serve:app --port 8001
 """
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -17,17 +21,16 @@ from pydantic import BaseModel, Field
 
 from src import config
 from src.data import engineer_features, load_raw, make_splits, validate_record
-from src.predict import _load, predict
+from src.predict import _load, active_model_source, predict, predict_many
 
 SENSOR_FEATURES = [
     "Air temperature [K]", "Process temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]",
 ]
-
-
+MAX_BATCH = 1000   # giới hạn một lô để một yêu cầu không chiếm dịch vụ quá lâu
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    _load(None)       # nạp model và tính baseline trước request đầu tiên
+    _load(None)       # chọn phiên bản, nạp model và tính baseline trước request đầu tiên; lỗi thì không khởi động
     _baseline()
     yield
 
@@ -63,11 +66,16 @@ class PredictIn(BaseModel):
     explain: bool = False
 
 
+class PredictBatchIn(BaseModel):
+    records: list[dict] = Field(min_length=1, max_length=MAX_BATCH, description="mỗi phần tử giống record của /predict")
+
+
 @app.get("/health")
 def health():
     card, _b, modes = _load(None)
-    return {"status": "ok", "model_version": card["model_version"], "algorithm": card["selected_model"],
-            "failure_type_models": sorted(modes), "sklearn_version": card["sklearn_version"]}
+    return {"status": "ok", "model_version": card["model_version"], "model_source": active_model_source(),
+            "algorithm": card["selected_model"], "failure_type_models": sorted(modes),
+            "sklearn_version": card["sklearn_version"]}
 
 
 @app.post("/predict")
@@ -77,6 +85,13 @@ def predict_endpoint(body: PredictIn):
     if out["status"] == "OK" and body.explain:
         out["explanations"] = _explain(body.record, out["risk_score"])
     return out
+
+
+@app.post("/predict_batch")
+def predict_batch_endpoint(body: PredictBatchIn):
+    """Nhiều bản ghi một lần, cho seed, simulator và đánh giá lại hàng loạt. Không kèm giải thích."""
+    results = predict_many(body.records)
+    return {"model_version": results[0]["model_version"], "count": len(results), "results": results}
 
 
 @app.post("/validate")

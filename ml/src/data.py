@@ -17,8 +17,9 @@ class Split:
     test: pd.DataFrame
 
 
-def load_raw(path=config.DATA_PATH) -> pd.DataFrame:
-    df = pd.read_csv(path)
+def load_raw(path=None) -> pd.DataFrame:
+    # Đọc config.DATA_PATH lúc gọi, không gắn cứng lúc import, để pipeline và test trỏ được sang file khác.
+    df = pd.read_csv(path or config.DATA_PATH)
     if df.duplicated(subset=["UDI"]).any():
         raise ValueError("UDI trùng lặp — dữ liệu không hợp lệ")
     return df

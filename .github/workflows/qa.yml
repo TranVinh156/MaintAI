@@ -118,9 +118,9 @@ jobs:
         with:
           python-version: "3.11"          # cùng phiên bản với ml/Dockerfile
           cache: pip
-          cache-dependency-path: ml/requirements*.txt
-      - name: Cài phụ thuộc (giống image dịch vụ + công cụ test)
-        run: pip install -q -r requirements-test.txt
+          cache-dependency-path: ml/requirements*.lock
+      - name: Cài phụ thuộc từ file khóa (cùng phiên bản với image dịch vụ + công cụ test)
+        run: pip install -q -r requirements-test.lock
       - name: Bậc 0 — lint (ruff)
         run: ruff check .
       - name: Bậc 1–2 + cổng chất lượng model, kèm coverage

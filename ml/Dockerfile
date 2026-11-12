@@ -1,12 +1,15 @@
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /ml
-COPY requirements-serve.txt .
-RUN pip install --no-cache-dir -r requirements-serve.txt
+# Cài từ file khóa: đúng từng phiên bản thư viện như lúc kiểm thử (tools/lock_requirements.sh)
+COPY requirements-serve.lock .
+RUN pip install --no-cache-dir -r requirements-serve.lock
 COPY src ./src
 COPY models ./models
 COPY data ./data
 COPY serve.py .
+# Phiên bản mô hình phục vụ; để trống thì dùng models/registry.json hoặc models/ (src/registry.py)
+ENV MODEL_VERSION=""
 RUN useradd --uid 10001 --no-create-home maintai
 USER maintai
 EXPOSE 8001

@@ -20,17 +20,39 @@ Type sai -> status UNRELIABLE, KHÔNG BAO GIỜ trả về prediction Normal.
 """
 import json
 from functools import lru_cache
+from pathlib import Path
 
 import joblib
 
-from . import config
+from . import registry
 from .data import engineer_features, validate_record
 from .policy import apply_policy
 
 
+@lru_cache(maxsize=1)
+def _active() -> tuple[Path, str]:
+    # Chọn phiên bản MỘT lần khi nạp (xem src/registry.py); đổi phiên bản = khởi động lại dịch vụ.
+    return registry.resolve()
+
+
+def active_models_dir() -> Path:
+    """Thư mục của phiên bản đang phục vụ."""
+    return _active()[0]
+
+
+def active_model_source() -> str:
+    """Phiên bản được chọn từ đâu: biến môi trường, registry.json hay models/."""
+    return _active()[1]
+
+
+def _load(models_dir: str | None):
+    d = active_models_dir() if models_dir is None else Path(models_dir)
+    return _load_dir(str(d.resolve()))
+
+
 @lru_cache(maxsize=8)
-def _load(models_dir: str):
-    d = config.MODELS_DIR if models_dir is None else __import__("pathlib").Path(models_dir)
+def _load_dir(models_dir: str):
+    d = Path(models_dir)
     card = json.loads((d / "model_card.json").read_text(encoding="utf-8"))
     binary = joblib.load(d / "binary_model.joblib")
     mode_models = joblib.load(d / "failure_type_models.joblib")
@@ -38,35 +60,47 @@ def _load(models_dir: str):
 
 
 def predict(record: dict, models_dir=None) -> dict:
+    return predict_many([record], models_dir)[0]
+
+
+def predict_many(records: list[dict], models_dir=None) -> list[dict]:
+    """Dự đoán nhiều bản ghi trong một lần gọi mô hình; kết quả từng phần tử giống hệt predict().
+
+    Bản ghi lỗi nhận UNRELIABLE riêng, không làm hỏng các bản ghi hợp lệ cùng lô.
+    """
     card, binary, mode_models = _load(str(models_dir) if models_dir else None)
     version = card["model_version"]
 
-    errors = validate_record(record)
-    if errors:
-        return {
+    errors = [validate_record(r) for r in records]
+    out: list[dict] = [
+        {
             "status": "UNRELIABLE",
-            "errors": errors,
+            "errors": e,
             "prediction": None,
             "risk_score": None,
             "failure_type_scores": None,
             "model_version": version,
+        } if e else {}
+        for e in errors
+    ]
+    ok = [i for i, e in enumerate(errors) if not e]
+    if not ok:
+        return out
+
+    X = engineer_features(__import__("pandas").DataFrame([records[i] for i in ok]))
+    p = binary.predict_proba(X)[:, 1]
+    type_p = {mode: m.predict_proba(X)[:, 1] for mode, m in mode_models.items()}
+
+    for row, i in enumerate(ok):
+        risk = float(p[row])
+        out[i] = {
+            "status": "OK",
+            "prediction": int(risk >= 0.5),
+            "risk_score": round(risk, 6),
+            "failure_type_scores": {k: round(float(v[row]), 6) for k, v in type_p.items()},
+            "model_version": version,
         }
-
-    df = __import__("pandas").DataFrame([record])
-    X = engineer_features(df)
-    p = float(binary.predict_proba(X)[0, 1])
-
-    type_scores = {
-        mode: float(m.predict_proba(X)[0, 1]) for mode, m in mode_models.items()
-    }
-
-    return {
-        "status": "OK",
-        "prediction": int(p >= 0.5),
-        "risk_score": round(p, 6),
-        "failure_type_scores": {k: round(v, 6) for k, v in type_scores.items()},
-        "model_version": version,
-    }
+    return out
 
 
 def predict_and_decide(record: dict, models_dir=None, policy=None) -> dict:

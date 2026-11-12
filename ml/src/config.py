@@ -9,8 +9,9 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = PROJECT_DIR / "data" / "ai4i2020.csv"
-MODELS_DIR = PROJECT_DIR / "models"
-REPORTS_DIR = PROJECT_DIR / "reports"
+MODELS_DIR = PROJECT_DIR / "models"     # kho có phiên bản: models/<model_version>/ và models/registry.json
+REPORTS_DIR = PROJECT_DIR / "reports"   # báo cáo của phiên bản đang dùng
+RUNS_DIR = PROJECT_DIR / "runs"         # mỗi lần chạy pipeline: nhật ký và ứng viên chưa qua cổng
 
 RANDOM_STATE = 42
 
@@ -46,6 +47,10 @@ SPLIT = {"train": 0.6, "val": 0.2, "test": 0.2}
 # Ràng buộc chọn ngưỡng (SPEC-01): recall >= 0.85 trên validation, bằng đúng
 # mục tiêu Recall >= 0.85 trên test của CHỦ ĐỀ 3 (không còn biên dự phòng)
 MIN_VAL_RECALL = 0.85
+
+# Cổng phát hành trên test (CHỦ ĐỀ 3): không đạt thì pipeline không đóng gói, giữ phiên bản cũ
+TARGET_RECALL = 0.85
+TARGET_PRECISION = 0.50
 
 # Phân mức rủi ro 4 trạng thái (thuộc SPEC-03 của hệ thống; ML chỉ đề xuất mức,
 # quyết định cuối cùng ở tầng cảnh báo):
