@@ -6,3 +6,4 @@
 qa/reports/
 ml/test-reports/
 docs/~$*
+ml/.coverage
