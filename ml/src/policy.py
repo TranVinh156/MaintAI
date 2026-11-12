@@ -17,7 +17,6 @@ import math
 import time
 from pathlib import Path
 
-from . import config
 
 POLICY_RULE = "INSPECT: p >= alert; WATCH: watch <= p < alert; NORMAL: p < watch"
 
@@ -53,7 +52,11 @@ def build_policy(thresholds: dict, model_version: str, validation_metrics: dict)
     }
 
 
-def load_policy(models_dir=config.MODELS_DIR) -> dict:
+def load_policy(models_dir=None) -> dict:
+    """Policy đi kèm phiên bản mô hình đang phục vụ, trừ khi chỉ định thư mục khác."""
+    if models_dir is None:
+        from .predict import active_models_dir
+        models_dir = active_models_dir()
     return json.loads((Path(models_dir) / "policy.json").read_text(encoding="utf-8"))
 
 

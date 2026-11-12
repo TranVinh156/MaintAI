@@ -1,0 +1,118 @@
+"""Chọn phiên bản mô hình khi triển khai và rollback (Ch. 10, Ch. 24), xem src/registry.py.
+
+Kho giả dựng trong thư mục tạm từ artifact thật: một phiên bản "mới" và một phiên bản "cũ" chỉ khác
+tên phiên bản trong model_card. Đủ để kiểm việc chọn thư mục mà không phải train lại.
+"""
+import json
+import shutil
+
+import pytest
+from fastapi.testclient import TestClient
+
+import serve
+from src import config, predict, registry
+
+OLD, NEW = "maintai-ml-0000000a", "maintai-ml-0000000b"
+
+
+def _copy_version(src, dst, version):
+    dst.mkdir(parents=True)
+    for name in registry.ARTIFACTS:
+        shutil.copy(src / name, dst / name)
+    card = json.loads((dst / "model_card.json").read_text(encoding="utf-8"))
+    card["model_version"] = version
+    (dst / "model_card.json").write_text(json.dumps(card), encoding="utf-8")
+
+
+@pytest.fixture
+def store(tmp_path):
+    """Kho có hai phiên bản, registry trỏ tới phiên bản mới."""
+    root = tmp_path / "models"
+    _copy_version(config.MODELS_DIR, root / OLD, OLD)
+    _copy_version(config.MODELS_DIR, root / NEW, NEW)
+    (root / registry.REGISTRY_FILE).write_text(json.dumps({"current": NEW}), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def no_env(monkeypatch):
+    monkeypatch.delenv(registry.ENV_VAR, raising=False)
+
+
+@pytest.fixture
+def fresh_cache():
+    """Phiên bản được chọn một lần rồi nhớ; test đổi kho phải xóa bộ nhớ trước và sau."""
+    predict._active.cache_clear()
+    yield
+    predict._active.cache_clear()
+
+
+class TestResolve:
+    def test_env_selects_that_version(self, store, monkeypatch):
+        monkeypatch.setenv(registry.ENV_VAR, OLD)
+        d, source = registry.resolve(store)
+        assert d == store / OLD and source == f"env {registry.ENV_VAR}"
+
+    def test_without_env_uses_registry_pointer(self, store, no_env):
+        d, source = registry.resolve(store)
+        assert d == store / NEW and source == registry.REGISTRY_FILE
+
+    def test_unknown_version_fails_and_lists_available(self, store):
+        with pytest.raises(registry.ModelVersionError, match=f"{OLD}.*{NEW}"):
+            registry.resolve(store, "maintai-ml-deadbeef")
+
+    def test_folder_name_must_match_model_card(self, store):
+        card = store / OLD / "model_card.json"
+        card.write_text(json.dumps({"model_version": NEW}), encoding="utf-8")
+        with pytest.raises(registry.ModelVersionError, match="không khớp"):
+            registry.resolve(store, OLD)
+
+    def test_incomplete_version_fails(self, store):
+        (store / OLD / "policy.json").unlink()
+        with pytest.raises(registry.ModelVersionError, match="policy.json"):
+            registry.resolve(store, OLD)
+
+    def test_registry_without_current_fails(self, store, no_env):
+        (store / registry.REGISTRY_FILE).write_text("{}", encoding="utf-8")
+        with pytest.raises(registry.ModelVersionError, match="current"):
+            registry.resolve(store)
+
+    def test_flat_layout_before_registry(self, card, no_env):
+        # Cách bố trí hiện tại của repo: file đặt thẳng trong models/, chưa có registry.json.
+        d, _ = registry.resolve(config.MODELS_DIR)
+        assert d == config.MODELS_DIR
+        assert registry.resolve(config.MODELS_DIR, card["model_version"])[0] == config.MODELS_DIR
+        assert card["model_version"] in registry.available(config.MODELS_DIR)
+
+    def test_rollback_is_only_a_pointer_change(self, store, no_env):
+        assert registry.resolve(store)[0].name == NEW
+        (store / registry.REGISTRY_FILE).write_text(json.dumps({"current": OLD}), encoding="utf-8")
+        assert registry.resolve(store)[0].name == OLD
+        assert (store / NEW).is_dir(), "rollback không được xóa phiên bản mới"
+
+
+class TestServiceStartup:
+    def test_serves_version_from_env(self, store, monkeypatch, fresh_cache):
+        monkeypatch.setattr(config, "MODELS_DIR", store)
+        monkeypatch.setenv(registry.ENV_VAR, OLD)
+        with TestClient(serve.app) as c:
+            health = c.get("/health").json()
+            out = c.post("/predict", json={"record": {
+                "Type": "L", "Air temperature [K]": 298.1, "Process temperature [K]": 308.6,
+                "Rotational speed [rpm]": 1551, "Torque [Nm]": 42.8, "Tool wear [min]": 0}}).json()
+        assert health["model_version"] == OLD and health["model_source"] == f"env {registry.ENV_VAR}"
+        assert out["model_version"] == OLD
+
+    def test_policy_follows_served_version(self, store, monkeypatch, fresh_cache):
+        monkeypatch.setattr(config, "MODELS_DIR", store)
+        monkeypatch.setenv(registry.ENV_VAR, OLD)
+        policy = json.loads((store / OLD / "policy.json").read_text(encoding="utf-8"))
+        policy["policy_version"] = "maintai-policy-0000000a"
+        (store / OLD / "policy.json").write_text(json.dumps(policy), encoding="utf-8")
+        from src.policy import load_policy
+        assert load_policy()["policy_version"] == "maintai-policy-0000000a"
+
+    def test_bad_version_refuses_to_start(self, monkeypatch, fresh_cache):
+        monkeypatch.setenv(registry.ENV_VAR, "maintai-ml-deadbeef")
+        with pytest.raises(registry.ModelVersionError), TestClient(serve.app):
+            pass
