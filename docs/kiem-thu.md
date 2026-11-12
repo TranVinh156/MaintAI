@@ -75,9 +75,9 @@ Ngưỡng coverage dòng của unit và IT gộp lại nằm ở `coverage.line.
 ## 5. DB, ML
 
 - DB: `bash qa/run_all.sh db` (xem [qa/README.md](../qa/README.md)).
-- ML: `cd ml && pip install -r requirements-test.txt && python -m pytest tests`, khoảng 30 giây. CI chạy ở job `ml-tests`: lint `ruff check .`, pytest kèm coverage với ngưỡng 90% (thực tế 94%).
+- ML: `cd ml && pip install -r requirements-test.lock && python -m pytest tests`, khoảng 30 giây; thêm `-m "not slow"` để bỏ test train lại toàn bộ khi sửa nhanh, còn khoảng 13 giây. CI chạy ở job `ml-tests`: cài từ file khóa, lint `ruff check .`, pytest kèm coverage với ngưỡng 90% (thực tế 97%).
 - Báo cáo đánh giá: `cd ml && python -m src.evaluate [--split file_chia.csv]` ghi `reports/evaluation.json` và bảng đọc nhanh `reports/evaluation.md`. File chia là CSV hai cột `UDI, split` theo protocol chung; train phải dùng cùng file (`python -m src.train --split ...`), nếu không runner từ chối đánh giá.
-- Kiểm tra chính bộ test: `cd ml && python tools/mutation_drill.py` cấy 12 lỗi điển hình vào một bản sao của `ml/`; bộ test phải bắt được cả 12 (khoảng 2 phút, không chạy trong CI).
+- Kiểm tra chính bộ test: `cd ml && python tools/mutation_drill.py` cấy 14 lỗi điển hình vào một bản sao của `ml/`; bộ test phải bắt được cả 14 (khoảng 2 phút, không chạy trong CI).
 
 Test ML chia theo loại kiểm thử:
 
@@ -91,12 +91,60 @@ Test ML chia theo loại kiểm thử:
 | `test_evaluation_runner.py` | Evaluation runner: mọi baseline trên cùng test set, hai cách tính cảnh báo sai, tỉ lệ cần người xem, khoảng tin cậy bootstrap, truy vết phiên bản; chạy lại runner phải tái tạo báo cáo đã commit; đọc và kiểm file chia dữ liệu chung; định nghĩa nhóm ca khó ở ranh giới |
 | `test_faults.py` | **Bộ dữ liệu lỗi** (`src/faults.py`): 58 kiểu lỗi nghiêm trọng × 50 bản ghi đều phải bị phát hiện, không trả dự đoán, kể cả qua `/predict`. Ghi lại các lỗi đổi đơn vị mà schema không bắt được. Ràng buộc chéo nhiệt độ đang `xfail` chờ nhóm quyết định |
 | `test_drift.py` | **Phát hiện drift** (`src/drift.py`): im lặng trên cửa sổ không drift; báo drift thời gian có sẵn của AI4I, lệch cảm biến, đổi đơn vị mà schema bỏ lọt, và tỉ lệ bản ghi lỗi tăng |
+| `test_drift_check.py` | Lệnh `python -m src.drift_check`: mã thoát 0, 1, 2 theo mức OK, WARN, ALERT để gắn với quy tắc train lại |
+| `test_registry.py` | **Chọn phiên bản khi triển khai** (`src/registry.py`): theo `MODEL_VERSION`, theo `registry.json`, cách bố trí cũ; phiên bản thiếu file, sai tên hoặc không tồn tại thì dịch vụ không khởi động; rollback chỉ là đổi con trỏ |
+| `test_train_fast.py` | Train trên khoảng 1.000 dòng trong khoảng 3 giây: code train chạy hết, artifact đủ và nạp được, policy hợp lệ |
+| `test_environment.py` | File khóa `requirements-*.lock` thỏa `requirements-*.txt`, image và CI cùng phiên bản, scikit-learn khớp bản đã train |
+| `test_traceability.py` | Seed database khớp artifact đang phục vụ: phiên bản, mã băm mô hình và dữ liệu, model card, ngưỡng policy; lệch thì Server lặng lẽ chạy bằng luật |
+| `test_model_card_doc.py` | `MODEL_CARD.md` sinh từ `evaluation.json` hiện tại; cũ thì đỏ |
 
 Quy ước riêng cho ML:
 - **Không chỉnh mô hình hay ngưỡng theo kết quả test.** Test chỉ đọc tập test để kiểm; chỉnh theo nó làm kết quả lạc quan giả.
 - **Invariant đo bằng tỉ lệ vi phạm**, không đòi tuyệt đối. Ngưỡng ở đầu `test_model_quality.py` đặt theo số đo của mô hình hiện tại; đổi ngưỡng phải ghi lý do.
 - **Slice dưới 20 ca hỏng chỉ ghi cảnh báo**, không chặn, vì recall dao động quá mạnh. Xem cảnh báo bằng `-rw`.
 - Train lại mô hình thì chạy lại `python -m src.evaluate` để cập nhật `reports/evaluation.json`, nếu không cổng chất lượng sẽ đỏ.
+- Sửa `requirements*.txt` thì chạy `sh tools/lock_requirements.sh` để sinh lại file khóa.
+
+### ML Test Score (Breck và cộng sự 2017, Ch. 17)
+
+Cách chấm theo bài báo: mỗi mục được 0,5 điểm nếu đã làm bằng tay và ghi lại kết quả, 1 điểm nếu chạy tự động lặp lại; điểm chung là điểm **thấp nhất** trong bốn nhóm. Chấm ngày 12/11/2026 trên nhánh `feat/ml-deploy`.
+
+| Nhóm | Mục | Điểm | Bằng chứng hoặc chỗ còn thiếu |
+|---|---|---|---|
+| Dữ liệu | 1. Kỳ vọng về đặc trưng ghi trong schema | 1 | `config.VALID_RANGES`, `validate_record`, `test_data_quality.py` |
+| | 2. Mọi đặc trưng đều có ích | 0 | Chưa có thử bỏ từng đặc trưng |
+| | 3. Không đặc trưng nào quá tốn kém | 0 | Chưa đo; 12 đặc trưng đều tính từ 6 trường đầu vào |
+| | 4. Đặc trưng tuân thủ yêu cầu chung | 1 | Cột nhãn và định danh bị cấm, `test_ml.py` và CHECK trong database |
+| | 5. Kiểm soát quyền riêng tư của dữ liệu | 0,5 | Dữ liệu chỉ có cảm biến máy, không có dữ liệu cá nhân; ghi trong model card |
+| | 6. Thêm đặc trưng mới nhanh | 0 | Chưa có quy trình; thêm đặc trưng cần train và đánh giá lại bằng tay |
+| | 7. Code tạo đặc trưng có test | 1 | `test_pipeline.py`, mutation drill |
+| Mô hình | 1. Đặc tả mô hình được review | 0,5 | Review qua PR với checklist `.github/pull_request_template.md` |
+| | 2. Chỉ số offline tương quan với online | 0 | Chưa so phản hồi của trưởng ca với kết quả offline |
+| | 3. Siêu tham số đã được tinh chỉnh | 0 | Tham số cố định; chỉ chọn giữa 3 thuật toán theo PR-AUC validation |
+| | 4. Biết tác động khi mô hình cũ đi | 0 | Chưa đo |
+| | 5. Mô hình đơn giản hơn không tốt hơn | 1 | `TestBaselines`: so Logistic Regression và luật, chạy trong CI |
+| | 6. Chất lượng đủ trên các slice quan trọng | 1 | `TestSlices` theo loại máy và loại hỏng; slice nhỏ chỉ cảnh báo |
+| | 7. Kiểm tra tính bao quát | 0,5 | Áp cho loại máy L, M, H thay cho nhóm người dùng; máy H chỉ có 5 ca hỏng |
+| Hạ tầng | 1. Train tái lập được | 1 | `TestReproducibility` có dung sai, chạy trong CI |
+| | 2. Code đặc tả mô hình có unit test | 1 | `test_train_fast.py`, `test_pipeline.py` |
+| | 3. Pipeline có integration test | 0,5 | Runner đánh giá chạy đầu cuối; còn chờ lệnh `src.pipeline` và test D1 |
+| | 4. Kiểm chất lượng trước khi phục vụ | 1 | Cổng chất lượng trong CI chặn PR đổi mô hình; workflow `ml-train` có cổng |
+| | 5. Mô hình gỡ lỗi được | 0,5 | Giải thích top 3, báo cáo ca khó, `src.predict` chạy trực tiếp |
+| | 6. Thử nghiệm canary trước khi phục vụ | 0 | Chưa có; chỉ có rollback |
+| | 7. Rollback được | 0,5 | Test con trỏ phiên bản tự động; diễn tập trên Compose làm bằng tay, `docs/trien-khai-ml.md` |
+| Giám sát | 1. Báo khi thư viện phụ thuộc thay đổi | 0 | Có file khóa nhưng chưa có thông báo bản mới |
+| | 2. Bất biến dữ liệu đúng với đầu vào | 1 | Data contract ở Server và `validate_record` ở ML cho từng bản ghi |
+| | 3. Không lệch giữa train và serve | 0,5 | Cùng `engineer_features`, `test_matches_library_prediction`; chưa giám sát lúc chạy |
+| | 4. Mô hình không quá cũ | 0,5 | `python -m src.drift_check` chạy bằng tay |
+| | 5. Mô hình ổn định số học | 0,5 | NaN và giá trị ngoài miền thành UNRELIABLE; chưa theo dõi lúc chạy |
+| | 6. Hiệu năng tính toán không giảm | 1 | Test p95 trong CI; p95 latency trong `/api/monitoring/summary` |
+| | 7. Chất lượng dự đoán không giảm | 0 | Có nhãn phản hồi `v_feedback_labels` nhưng chưa tính Recall, Precision định kỳ |
+
+| Nhóm | Dữ liệu | Mô hình | Hạ tầng | Giám sát | **Điểm chung** |
+|---|---|---|---|---|---|
+| Điểm | 3,5 | 3 | 4,5 | 3,5 | **3** |
+
+Theo thang của bài báo, điểm từ trên 2 đến 3 nghĩa là đã kiểm thử khá, còn nhiều mục có thể tự động hóa thêm. Nhóm Mô hình kéo điểm xuống; ba mục rẻ nhất để nâng là: chất lượng dự đoán theo phản hồi (Giám sát 7, cũng nâng Mô hình 2), test D1 cho pipeline (Hạ tầng 3), thử bỏ từng đặc trưng (Dữ liệu 2).
 
 ## 6. System (Bậc 5) và System Acceptance (Bậc 6): Playwright trên docker compose
 
@@ -136,7 +184,7 @@ Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
 
 ## 8. Việc tiếp theo
 
-1. ML: đã xong cổng chất lượng, `serve.py`, evaluation runner, bộ dữ liệu lỗi, ca khó, drift. Còn lại: chạy theo luồng qua simulator trên stack compose (cảnh báo sai theo đợt, latency, dự phòng khi tắt ML); ràng buộc chéo trong data contract và biên an toàn của ngưỡng chờ nhóm quyết định.
+1. ML: đã xong cổng chất lượng, `serve.py`, evaluation runner, bộ dữ liệu lỗi, ca khó, drift, chọn phiên bản và rollback, file khóa môi trường. Còn lại: lệnh `src.pipeline` và test của nó; chạy theo luồng qua simulator trên stack compose (cảnh báo sai theo đợt, latency, dự phòng khi tắt ML); ràng buộc chéo trong data contract và biên an toàn của ngưỡng chờ nhóm quyết định.
 2. Worker: IT cho `OutboxWorker` với LLM offline (outbox → brief → Guard).
 3. Bậc 6 mở rộng: phân ca và bàn giao ca, chứng chỉ an toàn chặn giao việc (D2, `MA423`), nghỉ phép, công việc thủ công / PM, báo cáo ca.
 4. Bậc 5 phi chức năng: hiệu năng ingest (k6 hoặc Locust qua nginx), quét bảo mật (ZAP baseline) trên stack E2E.
