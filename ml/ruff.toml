@@ -1,0 +1,6 @@
+# Lint cho ML Component (Ch. 17: static analysis bắt lỗi im lặng như biến vòng lặp, zip lệch độ dài).
+line-length = 130
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "B"]

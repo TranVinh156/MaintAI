@@ -52,7 +52,7 @@ def _explain(record: dict, risk: float) -> list[dict]:
     probs = binary.predict_proba(engineer_features(pd.DataFrame(rows)))[:, 1]
     contrib = [
         {"feature": f, "value": float(record[f]), "contribution": round(risk - float(p), 6)}
-        for f, p in zip(SENSOR_FEATURES, probs)
+        for f, p in zip(SENSOR_FEATURES, probs, strict=True)
     ]
     contrib.sort(key=lambda c: c["contribution"], reverse=True)
     return contrib[:3]

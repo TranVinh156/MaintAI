@@ -127,30 +127,33 @@ def train_failure_types(train_df, model_name):
     return mode_models
 
 
-def _version_hash(data_path, features, model_name, params):
+def _version_hash(data_path, features, model_name, params, split_file_sha=None):
     """Hash phiên bản MÔ HÌNH — không chứa ngưỡng.
 
     Ngưỡng thuộc policy (src/policy.py) có phiên bản riêng: thay ngưỡng là
     thay policy, không phải thay model.
+    Khi chia theo file protocol chung, hash file chia cũng vào phiên bản: cùng tham số
+    nhưng chia khác là mô hình khác. Chia ngẫu nhiên mặc định giữ công thức cũ.
     """
     h = hashlib.sha256()
     h.update(data_path.read_bytes())
-    payload = json.dumps(
-        {
-            "features": features,
-            "model": model_name,
-            "params": params,
-            "seed": config.RANDOM_STATE,
-        },
-        sort_keys=True,
-    )
+    fields = {
+        "features": features,
+        "model": model_name,
+        "params": params,
+        "seed": config.RANDOM_STATE,
+    }
+    if split_file_sha:
+        fields["split_file_sha256"] = split_file_sha
+    payload = json.dumps(fields, sort_keys=True)
     h.update(payload.encode())
     return h.hexdigest()[:8]
 
 
-def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
+def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE, split_path=None):
     output_dir.mkdir(parents=True, exist_ok=True)
-    splits, stats = load_split(seed)
+    splits, stats = load_split(seed, split_path)
+    source = stats["split_source"]
 
     fitted, features = train_binary(splits.train)
     best_name, val_ap = select_model(fitted, splits.val)
@@ -170,7 +173,7 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
         k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v))
         for k, v in params.items()
     }
-    version = f"maintai-ml-{_version_hash(config.DATA_PATH, features, best_name, serializable_params)}"
+    version = f"maintai-ml-{_version_hash(config.DATA_PATH, features, best_name, serializable_params, source.get('sha256'))}"
 
     model_card = {
         "model_version": version,
@@ -185,6 +188,7 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
             "stratify": config.TARGET,
             "seed": seed,
         },
+        "split_source": source,
         "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (gb)",
         # Ngưỡng KHÔNG nằm trong model card — xem policy.json (policy_version riêng)
         "policy_file": "policy.json",
@@ -226,6 +230,9 @@ def run(output_dir=config.MODELS_DIR, seed=config.RANDOM_STATE):
 
 
 if __name__ == "__main__":
+    import argparse
     import sys
     sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
-    run()
+    ap = argparse.ArgumentParser(description="Huấn luyện mô hình MaintAI")
+    ap.add_argument("--split", help="file protocol chung: CSV hai cột UDI, split (train|val|test)")
+    run(split_path=ap.parse_args().split)

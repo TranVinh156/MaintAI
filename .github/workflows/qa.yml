@@ -2,8 +2,9 @@ name: QA
 
 # Các bậc kiểm thử (xem docs/kiem-thu.md):
 #   Bậc 0 static   fe-tests: tsc -b            backend-tests: javac (mvn compile)
-#   Bậc 1 unit     fe-tests: vitest            backend-tests: JUnit *Test           db-and-unit: SQL suite
-#   Bậc 2 component fe-tests: RTL + MSW        backend-tests: @WebMvcTest, ML giả  db-and-unit: qa/db
+#   Bậc 1 unit     fe-tests: vitest            backend-tests: JUnit *Test           db-and-unit: SQL suite   ml-tests: pipeline, dữ liệu
+#   Bậc 2 component fe-tests: RTL + MSW        backend-tests: @WebMvcTest, ML giả  db-and-unit: qa/db       ml-tests: serve.py (TestClient)
+#   Cổng model     ml-tests: mục tiêu CHỦ ĐỀ 3 trên test, slice, behavioral test (MFT, invariance, directional)
 #   Bậc 3 tích hợp fe-tests: src/test/flows    backend-tests: *IT + Testcontainers
 #   Bậc 5 system   e2e: qa/api (black-box HTTP) + Playwright project "system", trên docker compose qua nginx
 #   Bậc 6 acceptance e2e: Playwright project "acceptance" (kịch bản Given/When/Then theo vai trò)
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ["db/**", "deploy/**", "backend/**", "fe/**", "ml/src/**", "ml/data/**", "qa/**", ".github/workflows/qa.yml"]
+    paths: ["db/**", "deploy/**", "backend/**", "fe/**", "ml/**", "qa/**", ".github/workflows/qa.yml"]
 
 concurrency:
   group: qa-${{ github.ref }}
@@ -104,6 +105,36 @@ jobs:
         with:
           name: qa-reports
           path: qa/reports/
+
+  ml-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"          # cùng phiên bản với ml/Dockerfile
+          cache: pip
+          cache-dependency-path: ml/requirements*.txt
+      - name: Cài phụ thuộc (giống image dịch vụ + công cụ test)
+        run: pip install -q -r requirements-test.txt
+      - name: Bậc 0 — lint (ruff)
+        run: ruff check .
+      - name: Bậc 1–2 + cổng chất lượng model, kèm coverage
+        run: coverage run --data-file=test-reports/.coverage --source=src,serve -m pytest tests -p no:cacheprovider -rw --junitxml=test-reports/junit.xml -o junit_family=xunit2
+      - name: Ngưỡng coverage (chỉ được tăng)
+        run: |
+          coverage report --data-file=test-reports/.coverage --fail-under=90
+          coverage html --data-file=test-reports/.coverage -d test-reports/coverage-html
+      - name: Báo cáo ML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-test-reports
+          path: ml/test-reports/
 
   e2e:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'e2e')

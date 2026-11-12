@@ -7,10 +7,10 @@ Kết quả, protocol, so sánh rule-based baseline và extension dự đoán lo
 ## Chạy nhanh
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-test.txt   # môi trường giống image dịch vụ + công cụ train/test
 python3 -m src.train        # huấn luyện + chọn ngưỡng trên validation
-python3 -m src.evaluate     # đánh giá test + figures -> reports/
-python3 -m pytest tests/    # 17 test: leakage, protocol, fail-safe, policy, tái lập, chất lượng dữ liệu
+python3 -m src.evaluate     # đánh giá test, mọi baseline, khoảng tin cậy, ca khó -> reports/evaluation.json, .md
+python3 -m pytest tests/    # 117 test: pipeline, dữ liệu, dữ liệu lỗi, drift, cổng chất lượng model, serve.py, tái lập (xem docs/kiem-thu.md §5)
 python3 -m src.predict      # demo API suy luận
 ```
 

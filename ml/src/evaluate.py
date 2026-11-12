@@ -5,11 +5,21 @@ Xuất reports/evaluation.json + figures vào reports/, in bảng so sánh:
 - Recall, Precision, F1, PR-AUC, FNR, confusion matrix, false alarm / 1.000 bản ghi
 - Slice theo loại hỏng hóc (TWF/HDF/PWF/OSF/RNF-thuần) và theo Type máy (L/M/H)
 - Extension loại hỏng hóc: per-mode metrics + top-2 đúng trên cảnh báo đúng
+- Mọi baseline trên CÙNG test set: LogReg, Random Forest (fit lại với cùng protocol, ngưỡng chọn
+  trên validation theo cùng quy tắc), luật đầy đủ, luật lõi
+- Khoảng tin cậy bootstrap cho recall/precision; bộ ca khó (src/hard_cases.py)
+- Ghi kèm phiên bản dữ liệu, protocol chia, thư viện để truy vết; xuất thêm reports/evaluation.md
+
+Chạy: python -m src.evaluate [--split file_chia.csv] [--n-boot 1000]
 """
+import hashlib
 import json
+import platform
 
 import joblib
 import numpy as np
+import pandas as pd
+import sklearn
 from sklearn.metrics import (
     average_precision_score,
     confusion_matrix,
@@ -18,11 +28,14 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from . import config
-from .data import engineer_features, load_split
+from . import config, hard_cases
+from .data import engineer_features, load_split, split_source
 from .rules import rule_alert
+from .train import MODELS, NEEDS_SAMPLE_WEIGHTS, choose_threshold, fit_with_class_weights
 
 BIN = np.linspace(0, 1, 11)
+N_BOOT = 1000
+BOOT_SEED = 0
 
 
 def binary_metrics(y, pred, score=None):
@@ -40,7 +53,12 @@ def binary_metrics(y, pred, score=None):
         "n_failures": int(y.sum()),
         "alerts": int(pred.sum()),
         "alert_rate": float(pred.mean()),
-        "false_alarm_per_1000": float(fp / len(y) * 1000),
+        # Tỉ lệ cảnh báo cần người xem (CHỦ ĐỀ 3, False alarm control): mỗi cảnh báo INSPECT
+        # đều đến tay trưởng ca. WATCH chỉ hiển thị, không tạo việc.
+        "human_review_rate": float(pred.mean()),
+        # Hai cách hiểu "trên 1.000 bản ghi hợp lệ" cho tới khi nhóm chốt định nghĩa:
+        "false_alarm_per_1000": float(fp / len(y) * 1000),                       # chia cho mọi bản ghi
+        "false_alarm_per_1000_normal": float(fp / max(int((y == 0).sum()), 1) * 1000),  # chia cho bản ghi bình thường
         "false_alarm_per_shift": float(fp / len(y) * config.ROWS_PER_SHIFT),
     }
     if score is not None:
@@ -49,11 +67,81 @@ def binary_metrics(y, pred, score=None):
         out["brier"] = float(np.mean((score - y) ** 2))
         # Expected Calibration Error, 10 bins
         ece = 0.0
-        for lo, hi in zip(BIN[:-1], BIN[1:]):
+        for lo, hi in zip(BIN[:-1], BIN[1:], strict=True):
             m = (score >= lo) & (score < hi) if hi < 1 else (score >= lo) & (score <= 1)
             if m.sum() > 0:
                 ece += m.mean() * abs(y[m].mean() - score[m].mean())
         out["ece"] = float(ece)
+    return out
+
+
+def bootstrap_ci(y, pred, n_boot=N_BOOT, seed=BOOT_SEED, alpha=0.05):
+    """Khoảng tin cậy percentile bootstrap cho recall và precision.
+
+    Test chỉ có vài chục ca hỏng nên điểm số đơn lẻ dao động mạnh (Ch. 15: test set nhỏ gây hiểu lầm).
+    """
+    y, pred = np.asarray(y), np.asarray(pred).astype(bool)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(y), size=(n_boot, len(y)))
+    yb, pb = y[idx] == 1, pred[idx]
+    tp = (yb & pb).sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        recall = tp / yb.sum(axis=1)
+        precision = tp / pb.sum(axis=1)
+    lo, hi = 100 * alpha / 2, 100 * (1 - alpha / 2)
+    return {
+        "recall": [float(np.nanpercentile(recall, lo)), float(np.nanpercentile(recall, hi))],
+        "precision": [float(np.nanpercentile(precision, lo)), float(np.nanpercentile(precision, hi))],
+        "level": 1 - alpha,
+        "n_boot": n_boot,
+    }
+
+
+def ml_baselines(splits, selected_name, selected_model):
+    """Mọi ứng viên ML trên test: mô hình đã chọn dùng file đã lưu, ứng viên còn lại fit lại.
+
+    Ứng viên được fit lại bằng đúng factory và cách xử lý mất cân bằng của train.py, ngưỡng chọn
+    trên validation theo cùng quy tắc recall >= MIN_VAL_RECALL. Test chỉ dùng để báo cáo.
+    """
+    X_tr, y_tr = engineer_features(splits.train), splits.train[config.TARGET].values
+    X_val, y_val = engineer_features(splits.val), splits.val[config.TARGET].values
+    X_te, y_te = engineer_features(splits.test), splits.test[config.TARGET].values
+    out = {}
+    for name, factory in MODELS.items():
+        if name == selected_name:
+            model = selected_model
+        elif name in NEEDS_SAMPLE_WEIGHTS:
+            model = fit_with_class_weights(factory, X_tr, y_tr)
+        else:
+            model = factory().fit(X_tr, y_tr)
+        p_val = model.predict_proba(X_val)[:, 1]
+        threshold = choose_threshold(y_val, p_val)["alert"]
+        p_te = model.predict_proba(X_te)[:, 1]
+        pred = p_te >= threshold
+        out[name] = {
+            **binary_metrics(y_te, pred.astype(int), p_te),
+            "threshold": float(threshold),
+            "val_pr_auc": float(average_precision_score(y_val, p_val)),
+            "ci": bootstrap_ci(y_te, pred),
+            "refit": name != selected_name,
+        }
+    return out
+
+
+def hard_case_report(df, risk, pred, threshold):
+    """Kết quả trên từng nhóm ca khó: số mẫu, số ca hỏng, recall kèm khoảng tin cậy, cảnh báo sai."""
+    y = df[config.TARGET].values == 1
+    pred = np.asarray(pred).astype(bool)
+    out = {}
+    for name, m in hard_cases.masks(df, risk, threshold).items():
+        n_fail = int((m & y).sum())
+        out[name] = {
+            "n": int(m.sum()),
+            "failures": n_fail,
+            "recall": float((pred & m & y).sum() / n_fail) if n_fail else None,
+            "recall_ci": bootstrap_ci(y[m], pred[m])["recall"] if n_fail else None,
+            "false_alarms": int((pred & m & ~y).sum()),
+        }
     return out
 
 
@@ -215,11 +303,19 @@ def _save_figures(p_test, y_test, pred_test, threshold, sweep, test, path_prefix
     plt.close(fig)
 
 
-def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
+def _check_protocol(card, current):
+    """Mô hình phải được đánh giá đúng trên protocol đã dùng để train, nếu không test có thể lẫn train."""
+    trained = card.get("split_source") or split_source(card["split_protocol"]["seed"])
+    if trained != current:
+        raise ValueError(f"protocol chia khác lúc train: model {trained}, hiện tại {current}. Hãy train lại với cùng --split.")
+
+
+def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR, split_path=None, n_boot=N_BOOT):
     reports_dir.mkdir(parents=True, exist_ok=True)
-    splits, stats = load_split()
     card = json.loads((models_dir / "model_card.json").read_text(encoding="utf-8"))
     policy = json.loads((models_dir / "policy.json").read_text(encoding="utf-8"))
+    splits, stats = load_split(card["split_protocol"]["seed"], split_path)
+    _check_protocol(card, stats["split_source"])
     model = joblib.load(models_dir / "binary_model.joblib")
     mode_models = joblib.load(models_dir / "failure_type_models.joblib")
     t_alert = policy["thresholds"]["alert"]
@@ -233,8 +329,12 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
 
     rules_test = rule_alert(test)
     ml_m = binary_metrics(y_test, pred_test, p_test)
+    ml_m["ci"] = bootstrap_ci(y_test, pred_test, n_boot)
     rule_all_m = binary_metrics(y_test, rules_test["alert"].values)
+    rule_all_m["ci"] = bootstrap_ci(y_test, rules_test["alert"].values, n_boot)
     rule_core_m = binary_metrics(y_test, rules_test["core"].values)
+    rule_core_m["ci"] = bootstrap_ci(y_test, rules_test["core"].values, n_boot)
+    baselines = ml_baselines(splits, card["selected_model"], model)
 
     X_val = engineer_features(val)
     p_val = model.predict_proba(X_val)[:, 1]
@@ -267,6 +367,14 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
     result = {
         "model_version": card["model_version"],
         "policy_version": policy["policy_version"],
+        "provenance": {
+            "data_sha256": hashlib.sha256(config.DATA_PATH.read_bytes()).hexdigest(),
+            "split_source": stats["split_source"],
+            "python": platform.python_version(),
+            "sklearn": sklearn.__version__,
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+        },
         "selected_model": card["selected_model"],
         "alert_threshold": t_alert,
         "watch_threshold": policy["thresholds"]["watch"],
@@ -283,6 +391,15 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
             "slices_failure_mode_ml": failure_mode_slices(test, pred_test),
             "slices_failure_mode_rule_full": failure_mode_slices(test, rules_test["alert"].values),
             "slices_type_ml": type_slices(test, pred_test),
+            # Mọi phương pháp trên cùng test set để so sánh (CHỦ ĐỀ 3: "So sánh với baseline").
+            "baselines": {
+                **baselines,
+                "rule_full": rule_all_m,
+                "rule_core": rule_core_m,
+            },
+            "hard_cases_ml": hard_case_report(test, p_test, pred_test, t_alert),
+            # Chỉ để báo cáo tác động của ngưỡng; ngưỡng luôn chọn trên validation.
+            "threshold_sweep": threshold_sweep(y_test, p_test),
         },
         "failure_type_extension": ftype,
         "assumption_false_alarm_per_shift": {
@@ -299,17 +416,15 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
     with open(reports_dir / "evaluation.json", "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2, ensure_ascii=False, default=str)
 
+    (reports_dir / "evaluation.md").write_text(markdown_summary(result), encoding="utf-8")
     _save_figures(p_test, y_test, pred_test, t_alert, sweep, test, reports_dir)
 
     print("=== TEST SET ===")
-    for name, m in [
-        (f"ML ({card['selected_model']})", ml_m),
-        ("Rule full", rule_all_m),
-        ("Rule core", rule_core_m),
-    ]:
-        print(f"{name:10s} recall={m['recall']:.3f} precision={m['precision']:.3f} "
-              f"f1={m['f1']:.3f} fnr={m['fnr']:.3f} fp/1000={m['false_alarm_per_1000']:.2f} "
-              f"fp/ca={m['false_alarm_per_shift']:.1f}")
+    for name, m in result["test"]["baselines"].items():
+        print(f"{name:20s} recall={m['recall']:.3f} {_fmt_ci(m['ci']['recall'])} "
+              f"precision={m['precision']:.3f} {_fmt_ci(m['ci']['precision'])} "
+              f"f1={m['f1']:.3f} fp/1000={m['false_alarm_per_1000']:.1f} "
+              f"(chỉ bản ghi bình thường: {m['false_alarm_per_1000_normal']:.1f})")
     print(f"ML PR-AUC={ml_m['pr_auc']:.3f} ROC-AUC={ml_m['roc_auc']:.3f} "
           f"Brier={ml_m['brier']:.3f} ECE={ml_m['ece']:.3f}")
     print("\nSlice loại lỗi (ML):", json.dumps(result["test"]["slices_failure_mode_ml"], indent=2))
@@ -318,7 +433,64 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR):
     return result
 
 
+def _fmt_ci(ci):
+    return f"[{ci[0]:.3f}, {ci[1]:.3f}]"
+
+
+NAMES = {
+    "gradient_boosting": "Gradient Boosting",
+    "random_forest": "Random Forest",
+    "logistic_regression": "Logistic Regression",
+    "rule_full": "Luật đầy đủ",
+    "rule_core": "Luật lõi",
+}
+
+
+def markdown_summary(result) -> str:
+    """Bảng Markdown đọc nhanh, sinh tự động từ evaluation.json."""
+    t = result["targets"]
+    lines = [
+        "# MaintAI: kết quả đánh giá trên test set",
+        "",
+        f"Model `{result['model_version']}` · policy `{result['policy_version']}` · "
+        f"protocol `{result['provenance']['split_source']['type']}` · sklearn {result['provenance']['sklearn']}",
+        "",
+        f"Mục tiêu: Recall ≥ {t['recall_failure']}, Precision ≥ {t['precision_failure']}. "
+        "Khoảng tin cậy 95% bằng bootstrap.",
+        "",
+        "| Phương pháp | TP | FN | FP | Recall | Precision | F1 | Cảnh báo sai / 1.000 | Đạt cả 2 mục tiêu |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for key, m in result["test"]["baselines"].items():
+        c = m["confusion"]
+        ok = m["recall"] >= t["recall_failure"] and m["precision"] >= t["precision_failure"]
+        name = NAMES.get(key, key) + (" (mô hình chính)" if key == result["selected_model"] else "")
+        lines.append(
+            f"| {name} | {c['tp']} | {c['fn']} | {c['fp']} | {m['recall']:.3f} {_fmt_ci(m['ci']['recall'])} "
+            f"| {m['precision']:.3f} {_fmt_ci(m['ci']['precision'])} | {m['f1']:.3f} "
+            f"| {m['false_alarm_per_1000']:.1f} / {m['false_alarm_per_1000_normal']:.1f} | {'Có' if ok else 'Không'} |"
+        )
+    lines += [
+        "",
+        "Cột cảnh báo sai: chia cho mọi bản ghi / chia cho bản ghi bình thường.",
+        "",
+        "## Ca khó (mô hình chính)",
+        "",
+        "| Nhóm | Số bản ghi | Ca hỏng | Recall | Cảnh báo sai |",
+        "|---|---|---|---|---|",
+    ]
+    for name, h in result["test"]["hard_cases_ml"].items():
+        recall = f"{h['recall']:.3f} {_fmt_ci(h['recall_ci'])}" if h["recall"] is not None else "-"
+        lines.append(f"| {name} | {h['n']} | {h['failures']} | {recall} | {h['false_alarms']} |")
+    return "\n".join(lines) + "\n"
+
+
 if __name__ == "__main__":
+    import argparse
     import sys
     sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định không in được tiếng Việt
-    run()
+    ap = argparse.ArgumentParser(description="Đánh giá mô hình MaintAI trên test set")
+    ap.add_argument("--split", help="file protocol chung: CSV hai cột UDI, split (train|val|test)")
+    ap.add_argument("--n-boot", type=int, default=N_BOOT, help="số lần lấy mẫu bootstrap")
+    args = ap.parse_args()
+    run(split_path=args.split, n_boot=args.n_boot)

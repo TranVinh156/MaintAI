@@ -4,4 +4,6 @@
 **/__pycache__/
 *.pyc
 qa/reports/
+ml/test-reports/
 docs/~$*
+ml/.coverage
