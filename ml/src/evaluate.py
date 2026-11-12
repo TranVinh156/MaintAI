@@ -15,6 +15,7 @@ Chạy: python -m src.evaluate [--split file_chia.csv] [--n-boot 1000]
 import hashlib
 import json
 import platform
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -310,7 +311,12 @@ def _check_protocol(card, current):
         raise ValueError(f"protocol chia khác lúc train: model {trained}, hiện tại {current}. Hãy train lại với cùng --split.")
 
 
-def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR, split_path=None, n_boot=N_BOOT):
+def run(models_dir=None, reports_dir=config.REPORTS_DIR, split_path=None, n_boot=N_BOOT):
+    """Đánh giá artifact trong models_dir; mặc định là phiên bản đang dùng trong kho."""
+    if models_dir is None:
+        from .predict import active_models_dir
+        models_dir = active_models_dir()
+    models_dir = Path(models_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
     card = json.loads((models_dir / "model_card.json").read_text(encoding="utf-8"))
     policy = json.loads((models_dir / "policy.json").read_text(encoding="utf-8"))
@@ -407,8 +413,8 @@ def run(models_dir=config.MODELS_DIR, reports_dir=config.REPORTS_DIR, split_path
             "note": "1 ca = 8h x 30 may x 1 ban ghi/phut; bao gom dedup can khau hysteresis o tang canh bao",
         },
         "targets": {
-            "recall_failure": 0.85,
-            "precision_failure": 0.50,
+            "recall_failure": config.TARGET_RECALL,
+            "precision_failure": config.TARGET_PRECISION,
             "source": "CHỦ ĐỀ 3 - Failure detection",
         },
     }
@@ -492,5 +498,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Đánh giá mô hình MaintAI trên test set")
     ap.add_argument("--split", help="file protocol chung: CSV hai cột UDI, split (train|val|test)")
     ap.add_argument("--n-boot", type=int, default=N_BOOT, help="số lần lấy mẫu bootstrap")
+    ap.add_argument("--models", type=Path, help="thư mục artifact cần đánh giá; mặc định là phiên bản đang dùng")
+    ap.add_argument("--reports", type=Path, default=config.REPORTS_DIR, help="thư mục ghi báo cáo")
     args = ap.parse_args()
-    run(split_path=args.split, n_boot=args.n_boot)
+    run(models_dir=args.models, reports_dir=args.reports, split_path=args.split, n_boot=args.n_boot)

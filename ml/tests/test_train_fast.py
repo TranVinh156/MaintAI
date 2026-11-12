@@ -61,3 +61,26 @@ class TestTrainOnSmallData:
         assert 0 < t["watch"] < t["alert"] < 1
         assert policy["derived_from"]["model_version"] == card["model_version"]
         assert "thresholds" not in card
+
+
+class TestProvenanceInCard:
+    """B2: model card ghi code và môi trường đã tạo ra mô hình (Ch. 24)."""
+
+    def test_records_git_commit(self, small_run):
+        code = small_run[0]["code"]
+        if code["commit"] is None:
+            pytest.skip("không chạy trong repo Git")
+        assert len(code["commit"]) == 40 and isinstance(code["dirty"], bool)
+
+    def test_records_full_library_versions(self, small_run):
+        card = small_run[0]
+        libs = card["libraries"]
+        assert libs["scikit-learn"] == card["sklearn_version"]
+        assert {"numpy", "pandas", "joblib", "scipy"} <= set(libs)
+        assert card["python_version"].count(".") == 2
+
+    def test_seed_is_part_of_model_version(self):
+        from src.train import _version_hash
+        args = (config.DATA_PATH, ["f"], "gradient_boosting", {"n_estimators": 300})
+        assert _version_hash(*args, seed=42) == _version_hash(*args)
+        assert _version_hash(*args, seed=7) != _version_hash(*args, seed=42)

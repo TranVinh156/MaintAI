@@ -28,8 +28,8 @@ def _copy_version(src, dst, version):
 def store(tmp_path):
     """Kho có hai phiên bản, registry trỏ tới phiên bản mới."""
     root = tmp_path / "models"
-    _copy_version(config.MODELS_DIR, root / OLD, OLD)
-    _copy_version(config.MODELS_DIR, root / NEW, NEW)
+    _copy_version(predict.active_models_dir(), root / OLD, OLD)
+    _copy_version(predict.active_models_dir(), root / NEW, NEW)
     (root / registry.REGISTRY_FILE).write_text(json.dumps({"current": NEW}), encoding="utf-8")
     return root
 
@@ -77,12 +77,19 @@ class TestResolve:
         with pytest.raises(registry.ModelVersionError, match="current"):
             registry.resolve(store)
 
-    def test_flat_layout_before_registry(self, card, no_env):
-        # Cách bố trí hiện tại của repo: file đặt thẳng trong models/, chưa có registry.json.
-        d, _ = registry.resolve(config.MODELS_DIR)
-        assert d == config.MODELS_DIR
-        assert registry.resolve(config.MODELS_DIR, card["model_version"])[0] == config.MODELS_DIR
-        assert card["model_version"] in registry.available(config.MODELS_DIR)
+    def test_flat_layout_before_registry(self, card, no_env, tmp_path):
+        # Cách bố trí cũ: file đặt thẳng trong models/, chưa có registry.json; vẫn phục vụ được.
+        flat = tmp_path / "flat"
+        flat.mkdir()
+        for name in registry.ARTIFACTS:
+            shutil.copy(predict.active_models_dir() / name, flat / name)
+        assert registry.resolve(flat) == (flat, "models/ (chưa có registry)")
+        assert registry.resolve(flat, card["model_version"])[0] == flat
+        assert registry.available(flat) == [card["model_version"]]
+
+    def test_repo_store_points_to_complete_version(self, card, no_env):
+        d, source = registry.resolve(config.MODELS_DIR)
+        assert source == registry.REGISTRY_FILE and d == config.MODELS_DIR / card["model_version"]
 
     def test_rollback_is_only_a_pointer_change(self, store, no_env):
         assert registry.resolve(store)[0].name == NEW
@@ -116,3 +123,9 @@ class TestServiceStartup:
         monkeypatch.setenv(registry.ENV_VAR, "maintai-ml-deadbeef")
         with pytest.raises(registry.ModelVersionError), TestClient(serve.app):
             pass
+
+
+def test_reports_dir_is_report_of_current_version(evaluation):
+    """reports/ là bản của phiên bản đang dùng; bản lưu kèm phiên bản trong kho phải trùng."""
+    stored = json.loads((predict.active_models_dir() / "evaluation.json").read_text(encoding="utf-8"))
+    assert stored == evaluation

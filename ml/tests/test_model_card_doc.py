@@ -1,20 +1,17 @@
 """MODEL_CARD.md phải khớp với mô hình và lần đánh giá hiện tại (Ch. 10 tài liệu hóa mô hình, Ch. 24 truy vết)."""
 import json
-import sys
 from pathlib import Path
 
-from src import config
+from src import model_card
 from src.policy import load_policy
 
 ML_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ML_DIR / "tools"))
-import model_card  # noqa: E402
 
 
 def test_model_card_doc_is_up_to_date(card, evaluation):
-    expected = model_card.render(card, load_policy(config.MODELS_DIR), evaluation)
+    expected = model_card.render(card, load_policy(), evaluation)
     actual = (ML_DIR / "MODEL_CARD.md").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert actual == expected, "MODEL_CARD.md đã cũ: chạy python tools/model_card.py"
+    assert actual == expected, "MODEL_CARD.md đã cũ: chạy python -m src.model_card"
 
 
 def test_model_card_doc_names_current_versions(card, policy):

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from src import config
+from src.predict import active_models_dir
 
 SEED = Path(__file__).resolve().parents[2] / "db" / "seed" / "demo_data.sql"
 pytestmark = pytest.mark.skipif(not SEED.is_file(), reason="không có db/seed: repo chỉ chứa phần ML")
@@ -41,7 +42,7 @@ def test_seed_registers_served_model(seed, card):
 
 
 def test_seed_hashes_match_artifacts(seed):
-    assert seed["artifact_sha"] == _sha(config.MODELS_DIR / "binary_model.joblib"), "mô hình đã đổi mà seed chưa cập nhật"
+    assert seed["artifact_sha"] == _sha(active_models_dir() / "binary_model.joblib"), "mô hình đã đổi mà seed chưa cập nhật"
     assert seed["data_sha"] == _sha(config.DATA_PATH)
 
 

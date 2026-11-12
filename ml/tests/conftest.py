@@ -10,7 +10,7 @@ import pytest
 
 from src import config
 from src.data import engineer_features, load_raw, load_split
-from src.predict import _load
+from src.predict import _load, active_models_dir
 
 
 def pytest_configure(config):
@@ -30,12 +30,12 @@ def splits():
 
 @pytest.fixture(scope="session")
 def card():
-    return json.loads((config.MODELS_DIR / "model_card.json").read_text(encoding="utf-8"))
+    return json.loads((active_models_dir() / "model_card.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="session")
 def policy():
-    return json.loads((config.MODELS_DIR / "policy.json").read_text(encoding="utf-8"))
+    return json.loads((active_models_dir() / "policy.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="session")

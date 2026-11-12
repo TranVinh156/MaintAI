@@ -1,7 +1,7 @@
 # Model card: MaintAI ML Component
 
-> Tài liệu sinh tự động bởi `tools/model_card.py` từ `models/model_card.json` và `reports/evaluation.json`.
-> Không sửa tay phần số liệu; sửa phần chữ trong `tools/model_card.py`.
+> Tài liệu sinh tự động bởi `python -m src.model_card` từ model card và báo cáo đánh giá của phiên bản đang dùng.
+> Không sửa tay phần số liệu; sửa phần chữ trong `src/model_card.py`.
 
 ## 1. Thông tin mô hình
 
