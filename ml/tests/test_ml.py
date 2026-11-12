@@ -165,6 +165,7 @@ class TestPolicy:
         assert policy["derived_from"]["model_version"] == card["model_version"]
 
 
+@pytest.mark.slow
 class TestReproducibility:
     def test_same_seed_same_model_version_and_predictions(self, tmp_path):
         card = json.loads((config.MODELS_DIR / "model_card.json").read_text(encoding="utf-8"))

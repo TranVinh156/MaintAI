@@ -1,0 +1,71 @@
+# Train lại mô hình ML trên CI, chạy tay (Ch. 11: pipeline chạy lại được, không phụ thuộc máy cá nhân).
+#
+# Kết quả là một gói artifact gồm models/, reports/ và MODEL_CARD.md, đặt tên theo phiên bản mô hình.
+# Workflow KHÔNG tự commit hay triển khai: người phụ trách tải gói về, xem báo cáo, rồi đưa vào
+# ml/models/<phiên bản>/ qua pull request như mọi thay đổi khác (docs/trien-khai-ml.md mục 4).
+#
+# Khi lệnh python -m src.pipeline (việc A1, A3) xong, thay ba bước train, đánh giá, cổng bằng lệnh đó.
+name: ml-train
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Lý do train lại, ví dụ: drift ALERT tuần 46, dữ liệu mới"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ml/requirements*.lock
+      - name: Cài phụ thuộc từ file khóa
+        run: pip install -q -r requirements-test.lock
+      - name: Kiểm tra dữ liệu và code trước khi train
+        run: python -m pytest tests/test_data_quality.py tests/test_pipeline.py -q -p no:cacheprovider
+      - name: Train
+        run: python -m src.train
+      - name: Đánh giá trên test
+        run: python -m src.evaluate
+      - name: Cổng phát hành theo mục tiêu đề tài
+        run: |
+          python - <<'EOF'
+          import json, sys
+          e = json.load(open("reports/evaluation.json", encoding="utf-8"))
+          m, t = e["test"]["ml"], e["targets"]
+          print(f"{e['model_version']}: recall {m['recall']:.3f} (>= {t['recall_failure']}), precision {m['precision']:.3f} (>= {t['precision_failure']})")
+          sys.exit(0 if m["recall"] >= t["recall_failure"] and m["precision"] >= t["precision_failure"] else 1)
+          EOF
+      - name: Model card và thông tin lần chạy
+        env:
+          REASON: ${{ inputs.reason }}   # qua biến môi trường, không chèn thẳng vào lệnh shell
+        run: |
+          python tools/model_card.py
+          python - <<'EOF'
+          import json, os
+          card = json.load(open("models/model_card.json", encoding="utf-8"))
+          run = {"model_version": card["model_version"], "commit": os.environ["GITHUB_SHA"], "reason": os.environ["REASON"],
+                 "run": f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"}
+          json.dump(run, open("models/train_run.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          open(os.environ["GITHUB_ENV"], "a").write(f"VERSION={card['model_version']}\n")
+          print(json.dumps(run, ensure_ascii=False))
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.VERSION }}
+          path: |
+            ml/models/
+            ml/reports/
+            ml/MODEL_CARD.md

@@ -50,6 +50,11 @@ MUTANTS = {
         "src/evaluate.py", "fp / max(int((y == 0).sum()), 1) * 1000", "fp / len(y) * 1000"),
     "đổi ngưỡng policy mà không đánh giá lại": edit_policy,
     "file dữ liệu bị sửa một dòng": replace("data/ai4i2020.csv", "1,M14860,M,298.1,308.6,1551,", "1,M14860,M,298.1,308.6,1552,"),
+    "thiếu phiên bản mà vẫn âm thầm phục vụ models/": replace(
+        "src/registry.py", '    raise ModelVersionError(f"không có phiên bản',
+        '    return root, source\n    raise ModelVersionError(f"không có phiên bản'),
+    "dự đoán theo lô trả lệch thứ tự": replace(
+        "src/predict.py", "for row, i in enumerate(ok):", "for row, i in enumerate(reversed(ok)):"),
 }
 
 

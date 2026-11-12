@@ -2,6 +2,7 @@
 
 Model, policy và dữ liệu chỉ nạp một lần cho cả phiên test (scope="session").
 Chạy: cd ml && python -m pytest tests
+      bỏ test train lại toàn bộ khi sửa nhanh ở máy: python -m pytest tests -m "not slow"   (CI luôn chạy đủ)
 """
 import json
 
@@ -10,6 +11,10 @@ import pytest
 from src import config
 from src.data import engineer_features, load_raw, load_split
 from src.predict import _load
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "slow: train lại toàn bộ mô hình; CI luôn chạy, máy dev có thể bỏ bằng -m 'not slow'")
 
 
 @pytest.fixture(scope="session")
