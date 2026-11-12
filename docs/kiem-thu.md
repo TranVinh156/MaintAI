@@ -77,7 +77,7 @@ Ngưỡng coverage dòng của unit và IT gộp lại nằm ở `coverage.line.
 - DB: `bash qa/run_all.sh db` (xem [qa/README.md](../qa/README.md)).
 - ML: `cd ml && pip install -r requirements-test.lock && python -m pytest tests`, khoảng 30 giây; thêm `-m "not slow"` để bỏ test train lại toàn bộ khi sửa nhanh, còn khoảng 13 giây. CI chạy ở job `ml-tests`: cài từ file khóa, lint `ruff check .`, pytest kèm coverage với ngưỡng 90% (thực tế 97%).
 - Báo cáo đánh giá: `cd ml && python -m src.evaluate [--split file_chia.csv]` ghi `reports/evaluation.json` và bảng đọc nhanh `reports/evaluation.md`. File chia là CSV hai cột `UDI, split` theo protocol chung; train phải dùng cùng file (`python -m src.train --split ...`), nếu không runner từ chối đánh giá.
-- Kiểm tra chính bộ test: `cd ml && python tools/mutation_drill.py` cấy 14 lỗi điển hình vào một bản sao của `ml/`; bộ test phải bắt được cả 14 (khoảng 2 phút, không chạy trong CI).
+- Kiểm tra chính bộ test: `cd ml && python tools/mutation_drill.py` cấy 16 lỗi điển hình vào một bản sao của `ml/`; bộ test phải bắt được cả 16 (khoảng 2 phút, không chạy trong CI).
 
 Test ML chia theo loại kiểm thử:
 
@@ -93,7 +93,8 @@ Test ML chia theo loại kiểm thử:
 | `test_drift.py` | **Phát hiện drift** (`src/drift.py`): im lặng trên cửa sổ không drift; báo drift thời gian có sẵn của AI4I, lệch cảm biến, đổi đơn vị mà schema bỏ lọt, và tỉ lệ bản ghi lỗi tăng |
 | `test_drift_check.py` | Lệnh `python -m src.drift_check`: mã thoát 0, 1, 2 theo mức OK, WARN, ALERT để gắn với quy tắc train lại |
 | `test_registry.py` | **Chọn phiên bản khi triển khai** (`src/registry.py`): theo `MODEL_VERSION`, theo `registry.json`, cách bố trí cũ; phiên bản thiếu file, sai tên hoặc không tồn tại thì dịch vụ không khởi động; rollback chỉ là đổi con trỏ |
-| `test_train_fast.py` | Train trên khoảng 1.000 dòng trong khoảng 3 giây: code train chạy hết, artifact đủ và nạp được, policy hợp lệ |
+| `test_train_fast.py` | Train trên khoảng 1.000 dòng trong khoảng 3 giây: code train chạy hết, artifact đủ và nạp được, policy hợp lệ; model card ghi commit và đủ phiên bản thư viện; seed nằm trong `model_version` |
+| `test_pipeline_runner.py` | **Lệnh `src.pipeline`**: chạy đủ 5 bước trên dữ liệu nhỏ, đóng gói vào kho tạm, `--promote` đổi registry; mỗi bước lỗi thì dừng đúng bước đó và không đổi kho; data contract của dữ liệu train; cổng chặn mô hình kém; đóng gói không ghi đè |
 | `test_environment.py` | File khóa `requirements-*.lock` thỏa `requirements-*.txt`, image và CI cùng phiên bản, scikit-learn khớp bản đã train |
 | `test_traceability.py` | Seed database khớp artifact đang phục vụ: phiên bản, mã băm mô hình và dữ liệu, model card, ngưỡng policy; lệch thì Server lặng lẽ chạy bằng luật |
 | `test_model_card_doc.py` | `MODEL_CARD.md` sinh từ `evaluation.json` hiện tại; cũ thì đỏ |
@@ -127,8 +128,8 @@ Cách chấm theo bài báo: mỗi mục được 0,5 điểm nếu đã làm b�
 | | 7. Kiểm tra tính bao quát | 0,5 | Áp cho loại máy L, M, H thay cho nhóm người dùng; máy H chỉ có 5 ca hỏng |
 | Hạ tầng | 1. Train tái lập được | 1 | `TestReproducibility` có dung sai, chạy trong CI |
 | | 2. Code đặc tả mô hình có unit test | 1 | `test_train_fast.py`, `test_pipeline.py` |
-| | 3. Pipeline có integration test | 0,5 | Runner đánh giá chạy đầu cuối; còn chờ lệnh `src.pipeline` và test D1 |
-| | 4. Kiểm chất lượng trước khi phục vụ | 1 | Cổng chất lượng trong CI chặn PR đổi mô hình; workflow `ml-train` có cổng |
+| | 3. Pipeline có integration test | 1 | `test_pipeline_runner.py` chạy cả pipeline và từng bước lỗi trong CI |
+| | 4. Kiểm chất lượng trước khi phục vụ | 1 | Cổng phát hành trong pipeline; cổng chất lượng trong CI chặn PR đổi mô hình |
 | | 5. Mô hình gỡ lỗi được | 0,5 | Giải thích top 3, báo cáo ca khó, `src.predict` chạy trực tiếp |
 | | 6. Thử nghiệm canary trước khi phục vụ | 0 | Chưa có; chỉ có rollback |
 | | 7. Rollback được | 0,5 | Test con trỏ phiên bản tự động; diễn tập trên Compose làm bằng tay, `docs/trien-khai-ml.md` |
@@ -142,9 +143,9 @@ Cách chấm theo bài báo: mỗi mục được 0,5 điểm nếu đã làm b�
 
 | Nhóm | Dữ liệu | Mô hình | Hạ tầng | Giám sát | **Điểm chung** |
 |---|---|---|---|---|---|
-| Điểm | 3,5 | 3 | 4,5 | 3,5 | **3** |
+| Điểm | 3,5 | 3 | 5 | 3,5 | **3** |
 
-Theo thang của bài báo, điểm từ trên 2 đến 3 nghĩa là đã kiểm thử khá, còn nhiều mục có thể tự động hóa thêm. Nhóm Mô hình kéo điểm xuống; ba mục rẻ nhất để nâng là: chất lượng dự đoán theo phản hồi (Giám sát 7, cũng nâng Mô hình 2), test D1 cho pipeline (Hạ tầng 3), thử bỏ từng đặc trưng (Dữ liệu 2).
+Theo thang của bài báo, điểm từ trên 2 đến 3 nghĩa là đã kiểm thử khá, còn nhiều mục có thể tự động hóa thêm. Nhóm Mô hình kéo điểm xuống; ba mục rẻ nhất để nâng là: chất lượng dự đoán theo phản hồi (Giám sát 7, cũng nâng Mô hình 2), thử bỏ từng đặc trưng (Dữ liệu 2), đo tác động khi mô hình cũ đi (Mô hình 4).
 
 ## 6. System (Bậc 5) và System Acceptance (Bậc 6): Playwright trên docker compose
 
@@ -184,7 +185,7 @@ Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
 
 ## 8. Việc tiếp theo
 
-1. ML: đã xong cổng chất lượng, `serve.py`, evaluation runner, bộ dữ liệu lỗi, ca khó, drift, chọn phiên bản và rollback, file khóa môi trường. Còn lại: lệnh `src.pipeline` và test của nó; chạy theo luồng qua simulator trên stack compose (cảnh báo sai theo đợt, latency, dự phòng khi tắt ML); ràng buộc chéo trong data contract và biên an toàn của ngưỡng chờ nhóm quyết định.
+1. ML: đã xong cổng chất lượng, `serve.py`, evaluation runner, bộ dữ liệu lỗi, ca khó, drift, pipeline một lệnh với kho có phiên bản, chọn phiên bản và rollback, file khóa môi trường. Còn lại: chạy theo luồng qua simulator trên stack compose (cảnh báo sai theo đợt, latency, dự phòng khi tắt ML); ràng buộc chéo trong data contract và biên an toàn của ngưỡng chờ nhóm quyết định.
 2. Worker: IT cho `OutboxWorker` với LLM offline (outbox → brief → Guard).
 3. Bậc 6 mở rộng: phân ca và bàn giao ca, chứng chỉ an toàn chặn giao việc (D2, `MA423`), nghỉ phép, công việc thủ công / PM, báo cáo ca.
 4. Bậc 5 phi chức năng: hiệu năng ingest (k6 hoặc Locust qua nginx), quét bảo mật (ZAP baseline) trên stack E2E.

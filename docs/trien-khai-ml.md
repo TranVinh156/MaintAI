@@ -25,21 +25,24 @@ Endpoint: `/predict` cho một bản ghi, kèm giải thích khi `explain=true`;
 
 ## 2. Kho mô hình và chọn phiên bản
 
-Cấu trúc đã thống nhất; phần ghi kho do pipeline đảm nhiệm, phần đọc nằm ở `ml/src/registry.py`:
+Pipeline ghi kho, `ml/src/registry.py` đọc kho:
 
 ```
 ml/models/
-  registry.json              {"current": "maintai-ml-b0f0d488"}
-  maintai-ml-b0f0d488/       binary_model.joblib, failure_type_models.joblib, model_card.json, policy.json
+  registry.json              {"current": "maintai-ml-b0f0d488", "previous": null}
+  maintai-ml-b0f0d488/       binary_model.joblib, failure_type_models.joblib, model_card.json, policy.json,
+                             evaluation.json, evaluation.md
   maintai-ml-xxxxxxxx/       phiên bản cũ, giữ để rollback
 ```
 
 Dịch vụ chọn phiên bản **một lần khi khởi động**, theo thứ tự:
 1. Biến môi trường `MODEL_VERSION`.
 2. Trường `current` trong `registry.json`.
-3. Các file đặt thẳng trong `models/`: cách bố trí hiện tại, trước khi pipeline ghi kho.
+3. Các file đặt thẳng trong `models/`: cách bố trí cũ, vẫn đọc được để không gãy các bản checkout cũ.
 
 Phiên bản không tồn tại, thiếu file, hay thư mục và model card ghi hai phiên bản khác nhau thì dịch vụ **không khởi động** và log liệt kê các phiên bản đang có.
+
+`reports/` và `MODEL_CARD.md` luôn là của phiên bản `current`; test đỏ nếu chúng lệch với bản lưu trong kho.
 
 ## 3. Triển khai và rollback
 
@@ -74,11 +77,35 @@ Muốn giữ phiên bản sau khi khởi động lại máy thì ghi `MODEL_VERS
 
 Thời gian rollback toàn phần vì vậy là khoảng 7 giây thao tác cộng tối đa 30 giây cache policy. Trong khoảng đó hệ thống vẫn chấm bằng luật.
 
-## 4. Đưa mô hình mới vào
+## 4. Pipeline và đưa mô hình mới vào
 
-1. Train: chạy workflow **ml-train** trên GitHub Actions và ghi lý do, hoặc chạy `python -m src.train` và `python -m src.evaluate` ở máy.
-2. Workflow dừng nếu Recall hay Precision trên test dưới mục tiêu. Qua cổng thì tải gói artifact: mô hình, báo cáo, `MODEL_CARD.md`, `train_run.json` ghi commit và lý do.
-3. Mở PR đưa phiên bản vào `ml/models/<phiên bản>/`, cập nhật `db/seed/demo_data.sql`, review theo checklist ML trong mẫu PR.
+```bash
+cd ml
+python -m src.pipeline --reason "dữ liệu tháng 11"            # đóng gói vào kho, chưa đổi phiên bản đang dùng
+python -m src.pipeline --reason "dữ liệu tháng 11" --promote  # đóng gói và trỏ registry.json sang phiên bản mới
+```
+
+| Bước | Đầu vào | Đầu ra | Dừng khi |
+|---|---|---|---|
+| 1. `validate_data` | `data/ai4i2020.csv` | `runs/<id>/data_report.json` | Thiếu cột, UDI trùng, nhãn ngoài 0 và 1, bản ghi vi phạm data contract, dưới 100 ca hỏng, tỉ lệ hỏng ngoài 0,5% đến 20% |
+| 2. `train` | Dữ liệu đã kiểm | Ứng viên trong `runs/<id>/candidate/` | Lỗi khi train |
+| 3. `evaluate` | Ứng viên | `candidate/reports/evaluation.json` | Lỗi khi đánh giá |
+| 4. `gate` | Báo cáo | Kết quả cổng | Recall dưới 0,85 hoặc Precision dưới 0,50 trên test; phiên bản đang dùng giữ nguyên |
+| 5. `package` | Ứng viên đã qua cổng | `models/<phiên bản>/` | Lỗi ghi kho |
+
+Mỗi lần chạy ghi `runs/<id>/run.json`: lý do, commit, từng bước với thời gian và kết quả, phiên bản, lỗi kèm traceback.
+Pipeline đầy đủ chạy khoảng 17 giây trên máy dev. Đóng gói **không bao giờ ghi đè**: thư mục phiên bản được ghi
+vào tên tạm rồi đổi tên một lần, và phiên bản đã có thì giữ nguyên.
+
+**Cùng tên phiên bản, mô hình khác:** `model_version` băm dữ liệu, đặc trưng, tham số và seed. Train lại với
+đầu vào không đổi trên máy khác cho cùng tên nhưng điểm lệch tới 0,0055, đo được khi chạy lại `b0f0d488`. Khi đó
+pipeline giữ bản đã có trong kho, vì bản đó đã được đánh giá, đăng ký vào database và đang phục vụ; nhật ký ghi
+trạng thái `kept_existing`. Commit code và đủ phiên bản thư viện được ghi trong model card để truy vết.
+
+**Quy trình đưa vào:**
+1. Chạy workflow **ml-train** trên GitHub Actions và ghi lý do, hoặc chạy pipeline ở máy.
+2. Job đỏ nếu một bước dừng; nhật ký `runs/` vẫn được tải lên. Qua hết thì tải gói gồm kho, báo cáo, `MODEL_CARD.md`.
+3. Mở PR đưa `ml/models/<phiên bản>/` và `registry.json` vào repo, cập nhật `db/seed/demo_data.sql`, review theo checklist ML trong mẫu PR.
 4. Sau khi merge, triển khai theo runbook ở mục 3.
 
 ## 5. Quy tắc train lại
@@ -128,6 +155,6 @@ README, `.gitignore` và workflow CI là file riêng của từng repo nên đư
 
 ## 8. Còn thiếu
 
-- Lệnh `python -m src.pipeline` có cổng phát hành và ghi kho `models/<phiên bản>/`; khi xong, workflow `ml-train` gọi thẳng lệnh này.
-- `model_version` băm dữ liệu, đặc trưng, tham số và seed cấu hình; chưa gồm commit code và tham số `seed` truyền vào lúc chạy. Train lại trên máy khác với cùng code cho ra cùng tên phiên bản dù mô hình hơi khác. Việc ghi commit vào model card thuộc B2.
 - Chưa có canary: phiên bản mới nhận toàn bộ lưu lượng ngay khi chuyển.
+- Model card của `b0f0d488` được train trước khi có B2 nên chưa có commit và danh sách thư viện; phiên bản train từ pipeline sẽ có.
+- Pipeline chưa so ứng viên với phiên bản đang dùng; cổng chỉ so với mục tiêu của đề tài.

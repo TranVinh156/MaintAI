@@ -14,7 +14,7 @@ Người review đánh dấu từng mục; mục không liên quan thì ghi "kh�
 **Dữ liệu và đánh giá**
 - [ ] Không rò rỉ: đặc trưng không dùng cột nhãn, định danh hay thông tin chỉ có sau khi hỏng
 - [ ] Tập test chỉ để đọc: không chọn mô hình, ngưỡng hay tham số theo kết quả test
-- [ ] Train lại thì đã chạy lại `python -m src.evaluate` và `python tools/model_card.py`; `reports/` và `MODEL_CARD.md` nằm trong PR
+- [ ] Mô hình mới tạo bằng `python -m src.pipeline --promote`; `models/<phiên bản>/`, `registry.json`, `reports/` và `MODEL_CARD.md` nằm trong PR
 - [ ] Recall, Precision trên test và khoảng tin cậy được ghi trong mô tả PR, so với phiên bản đang chạy
 
 **Ngưỡng và phiên bản**

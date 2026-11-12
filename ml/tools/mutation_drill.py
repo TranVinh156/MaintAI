@@ -28,7 +28,8 @@ def replace(rel, old, new):
 
 
 def edit_policy(root):
-    path = root / "models" / "policy.json"
+    current = json.loads((root / "models" / "registry.json").read_text(encoding="utf-8"))["current"]
+    path = root / "models" / current / "policy.json"
     policy = json.loads(path.read_text(encoding="utf-8"))
     policy["thresholds"]["alert"] = 0.9
     path.write_text(json.dumps(policy), encoding="utf-8")
@@ -53,6 +54,11 @@ MUTANTS = {
     "thiếu phiên bản mà vẫn âm thầm phục vụ models/": replace(
         "src/registry.py", '    raise ModelVersionError(f"không có phiên bản',
         '    return root, source\n    raise ModelVersionError(f"không có phiên bản'),
+    "cổng phát hành cho qua mô hình kém": replace(
+        "src/pipeline.py", '"ok": m["recall"] >= config.TARGET_RECALL', '"ok": True'),
+    "pipeline chạy tiếp sau bước lỗi": replace(
+        "src/pipeline.py", 'log.update(status="failed", failed_stage=name)\n            break',
+        'log.update(status="failed", failed_stage=name)'),
     "dự đoán theo lô trả lệch thứ tự": replace(
         "src/predict.py", "for row, i in enumerate(ok):", "for row, i in enumerate(reversed(ok)):"),
 }
@@ -71,7 +77,7 @@ def main():
             root = Path(tmp) / "ml"
             shutil.rmtree(root, ignore_errors=True)
             # bỏ .git: ở repo maintai-ml thư mục ML chính là gốc repo, và file chỉ-đọc của .git làm rmtree thất bại
-            shutil.copytree(ML_DIR, root, ignore=shutil.ignore_patterns(".git", "__pycache__", "test-reports", ".venv*"))
+            shutil.copytree(ML_DIR, root, ignore=shutil.ignore_patterns(".git", "__pycache__", "test-reports", "runs", ".venv*"))
             mutate(root)
             result = run_tests(root)
             caught = result.returncode != 0

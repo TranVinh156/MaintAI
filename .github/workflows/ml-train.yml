@@ -1,10 +1,11 @@
-# Train lại mô hình ML trên CI, chạy tay (Ch. 11: pipeline chạy lại được, không phụ thuộc máy cá nhân).
+# Chạy pipeline ML trên CI, bằng tay (Ch. 11: pipeline chạy lại được, không phụ thuộc máy cá nhân).
 #
-# Kết quả là một gói artifact gồm models/, reports/ và MODEL_CARD.md, đặt tên theo phiên bản mô hình.
-# Workflow KHÔNG tự commit hay triển khai: người phụ trách tải gói về, xem báo cáo, rồi đưa vào
-# ml/models/<phiên bản>/ qua pull request như mọi thay đổi khác (docs/trien-khai-ml.md mục 4).
+# python -m src.pipeline: kiểm tra dữ liệu, train, đánh giá, cổng phát hành, đóng gói vào models/<phiên bản>/.
+# Bước nào lỗi thì job đỏ, nhưng nhật ký runs/ vẫn được tải lên để xem lý do.
 #
-# Khi lệnh python -m src.pipeline (việc A1, A3) xong, thay ba bước train, đánh giá, cổng bằng lệnh đó.
+# Workflow KHÔNG tự commit hay triển khai: người phụ trách tải gói về, xem báo cáo, rồi đưa phiên bản mới
+# vào ml/models/ qua pull request như mọi thay đổi khác (docs/trien-khai-ml.md mục 4).
+# Đầu vào không đổi thì pipeline giữ phiên bản đã có trong kho và không có gì mới để đưa vào.
 name: ml-train
 
 on:
@@ -13,12 +14,16 @@ on:
       reason:
         description: "Lý do train lại, ví dụ: drift ALERT tuần 46, dữ liệu mới"
         required: true
+      promote:
+        description: "Đặt phiên bản mới làm phiên bản đang dùng trong registry.json của gói"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  train:
+  pipeline:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -33,39 +38,28 @@ jobs:
           cache-dependency-path: ml/requirements*.lock
       - name: Cài phụ thuộc từ file khóa
         run: pip install -q -r requirements-test.lock
-      - name: Kiểm tra dữ liệu và code trước khi train
-        run: python -m pytest tests/test_data_quality.py tests/test_pipeline.py -q -p no:cacheprovider
-      - name: Train
-        run: python -m src.train
-      - name: Đánh giá trên test
-        run: python -m src.evaluate
-      - name: Cổng phát hành theo mục tiêu đề tài
-        run: |
-          python - <<'EOF'
-          import json, sys
-          e = json.load(open("reports/evaluation.json", encoding="utf-8"))
-          m, t = e["test"]["ml"], e["targets"]
-          print(f"{e['model_version']}: recall {m['recall']:.3f} (>= {t['recall_failure']}), precision {m['precision']:.3f} (>= {t['precision_failure']})")
-          sys.exit(0 if m["recall"] >= t["recall_failure"] and m["precision"] >= t["precision_failure"] else 1)
-          EOF
-      - name: Model card và thông tin lần chạy
+      - name: Pipeline
         env:
           REASON: ${{ inputs.reason }}   # qua biến môi trường, không chèn thẳng vào lệnh shell
+          PROMOTE: ${{ inputs.promote }}
         run: |
-          python tools/model_card.py
-          python - <<'EOF'
-          import json, os
-          card = json.load(open("models/model_card.json", encoding="utf-8"))
-          run = {"model_version": card["model_version"], "commit": os.environ["GITHUB_SHA"], "reason": os.environ["REASON"],
-                 "run": f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"}
-          json.dump(run, open("models/train_run.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-          open(os.environ["GITHUB_ENV"], "a").write(f"VERSION={card['model_version']}\n")
-          print(json.dumps(run, ensure_ascii=False))
-          EOF
+          if [ "$PROMOTE" = "true" ]; then python -m src.pipeline --promote --reason "$REASON"; else python -m src.pipeline --reason "$REASON"; fi
+      - name: Tên gói
+        if: always()
+        run: |
+          python - <<'PY'
+          import glob, json, os
+          logs = sorted(glob.glob("runs/*/run.json"))
+          log = json.load(open(logs[-1], encoding="utf-8")) if logs else {}
+          name = f"ml-pipeline-{log.get('status', 'unknown')}-{log.get('model_version') or log.get('run_id', 'none')}"
+          open(os.environ["GITHUB_ENV"], "a").write(f"PKG={name}\n")
+          PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: ${{ env.VERSION }}
+          name: ${{ env.PKG }}
           path: |
+            ml/runs/
             ml/models/
             ml/reports/
             ml/MODEL_CARD.md
