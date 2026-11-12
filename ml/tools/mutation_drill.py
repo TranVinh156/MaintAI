@@ -19,8 +19,11 @@ def replace(rel, old, new):
     def apply(root):
         path = root / rel
         text = path.read_bytes().decode("utf-8")
-        assert text.count(old) == 1, f"mutant không khớp đúng một chỗ trong {rel}: {old!r}"
-        path.write_bytes(text.replace(old, new).encode("utf-8"))
+        src, dst = old, new
+        if "\r\n" in text:   # bản checkout trên Windows với core.autocrlf=true
+            src, dst = old.replace("\n", "\r\n"), new.replace("\n", "\r\n")
+        assert text.count(src) == 1, f"mutant không khớp đúng một chỗ trong {rel}: {src!r}"
+        path.write_bytes(text.replace(src, dst).encode("utf-8"))
     return apply
 
 
@@ -62,7 +65,8 @@ def main():
         for name, mutate in MUTANTS.items():
             root = Path(tmp) / "ml"
             shutil.rmtree(root, ignore_errors=True)
-            shutil.copytree(ML_DIR, root, ignore=shutil.ignore_patterns("__pycache__", "test-reports", ".venv"))
+            # bỏ .git: ở repo maintai-ml thư mục ML chính là gốc repo, và file chỉ-đọc của .git làm rmtree thất bại
+            shutil.copytree(ML_DIR, root, ignore=shutil.ignore_patterns(".git", "__pycache__", "test-reports", ".venv*"))
             mutate(root)
             result = run_tests(root)
             caught = result.returncode != 0
