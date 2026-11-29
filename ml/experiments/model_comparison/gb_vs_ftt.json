@@ -1,0 +1,131 @@
+{
+  "seeds": [
+    {
+      "seed": 200,
+      "val_pr_auc": 0.7153700873729183,
+      "epochs": 97,
+      "seconds": 114.5
+    },
+    {
+      "seed": 201,
+      "val_pr_auc": 0.6854698038627569,
+      "epochs": 67,
+      "seconds": 83.2
+    },
+    {
+      "seed": 202,
+      "val_pr_auc": 0.7089624973000618,
+      "epochs": 54,
+      "seconds": 80.6
+    },
+    {
+      "seed": 203,
+      "val_pr_auc": 0.7346655561442242,
+      "epochs": 78,
+      "seconds": 132.6
+    },
+    {
+      "seed": 204,
+      "val_pr_auc": 0.7293806572464377,
+      "epochs": 65,
+      "seconds": 143.4
+    }
+  ],
+  "test": {
+    "gb": {
+      "threshold": 0.5551,
+      "tp": 59,
+      "fp": 45,
+      "fn": 9,
+      "recall": 0.8676,
+      "precision": 0.5673,
+      "val_pr_auc": 0.8738,
+      "test_pr_auc": 0.8915,
+      "brier": 0.0283,
+      "ece": 0.073,
+      "directional_violation": 0.0255,
+      "ms_one_record": 1.33,
+      "size_kb": 225
+    },
+    "ftt": {
+      "threshold": 0.7508,
+      "tp": 57,
+      "fp": 89,
+      "fn": 11,
+      "recall": 0.8382,
+      "precision": 0.3904,
+      "val_pr_auc": 0.7347,
+      "test_pr_auc": 0.8039,
+      "brier": 0.0543,
+      "ece": 0.0787,
+      "directional_violation": 0.0115,
+      "ms_one_record": 1.52,
+      "size_kb": 413,
+      "params": 102209,
+      "chosen_seed": 203
+    }
+  },
+  "agreement": {
+    "differ_total": 86,
+    "failures_gb_only": 4,
+    "failures_ftt_only": 2,
+    "alarms_gb_only": 18,
+    "alarms_ftt_only": 62,
+    "missed_by_both": 7,
+    "alarms_both": 27
+  },
+  "mcnemar_p": {
+    "failures": 0.6875,
+    "alarms": 8.142666624995287e-07
+  },
+  "paired_diff_gb_minus_ftt": {
+    "recall_ci": [
+      -0.039,
+      0.1
+    ],
+    "precision_ci": [
+      0.1082,
+      0.2513
+    ]
+  },
+  "slices_mode": {
+    "TWF": {
+      "n": 10,
+      "gb": 3,
+      "ftt": 3
+    },
+    "HDF": {
+      "n": 29,
+      "gb": 29,
+      "ftt": 27
+    },
+    "PWF": {
+      "n": 13,
+      "gb": 13,
+      "ftt": 12
+    },
+    "OSF": {
+      "n": 16,
+      "gb": 16,
+      "ftt": 16
+    }
+  },
+  "slices_type": {
+    "L": {
+      "n": 38,
+      "gb": 34,
+      "ftt": 33
+    },
+    "M": {
+      "n": 25,
+      "gb": 21,
+      "ftt": 20
+    },
+    "H": {
+      "n": 5,
+      "gb": 4,
+      "ftt": 4
+    }
+  },
+  "score_corr": 0.7615
+}

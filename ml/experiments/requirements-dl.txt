@@ -1,0 +1,3 @@
+# Thêm cho experiments/model_comparison/dl_compare.py và gb_vs_ftt.py; không cần cho dịch vụ hay CI.
+# Cài sau requirements-test.lock. Bản CPU: pip install -r experiments/requirements-dl.txt --index-url https://download.pytorch.org/whl/cpu
+torch>=2.5

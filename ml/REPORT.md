@@ -234,3 +234,34 @@ Trên AI4I sạch, luật lõi không bắt thêm ca nào ở mức INSPECT: mô
 Kịch bản cuối cho thấy giới hạn: luật dùng chính các cảm biến mà mô hình dùng, nên khi cảm biến lệch thì luật cũng lệch theo. Trường hợp đó dựa vào giám sát drift, `python -m src.drift_check`.
 
 Số liệu đầy đủ trong `reports/evaluation.json`, khóa `hybrid`; kiểm thử trong `tests/test_hybrid.py`.
+
+### 13.1 Đánh giá trên dữ liệu sinh thêm
+
+Tập test AI4I chỉ có 68 ca hỏng, 10 ca TWF và không có trục thời gian, nên khác biệt giữa ML và hybrid gần như không thấy. Nhóm sinh thêm 3 bộ 100.000 dòng theo đúng quy trình UCI mô tả cho AI4I, sinh tuần tự theo đời dao, mỗi bộ khoảng 3.700 ca hỏng và 500 dao hỏng.
+
+**Độ giống AI4I:** PSI của 5 cảm biến so với phần train từ 0,001 đến 0,094, đều dưới mức WARN 0,1; PSI của điểm rủi ro so với test AI4I là 0,007. Ba điểm UCI không ghi được khớp với phần train: quan hệ tốc độ và mô-men, tỉ lệ loại máy thật 60, 30, 10%, và tương quan −0,703 giữa chênh nhiệt với nhiệt độ không khí.
+
+**Theo bản ghi:**
+
+| Seed | Ca hỏng | Recall INSPECT, ML / hybrid | Thêm ca | McNemar p | Precision INSPECT, ML / hybrid | Recall cả WATCH, ML / hybrid | Tỉ lệ WATCH, ML / hybrid |
+|---|---|---|---|---|---|---|---|
+| 7 | 3.658 | 0,882 / 0,886 | 15 | 6e-5 | 0,603 / 0,604 | 0,937 / 0,965 | 5,7% / 7,5% |
+| 8 | 3.818 | 0,882 / 0,885 | 13 | 2e-4 | 0,595 / 0,596 | 0,937 / 0,963 | 5,9% / 7,6% |
+| 9 | 4.156 | 0,902 / 0,904 | 9 | 4e-3 | 0,586 / 0,587 | 0,943 / 0,966 | 6,1% / 7,8% |
+
+**Theo đời dao,** chỉ tính các dao hỏng:
+
+| Seed | Dao hỏng | Báo trước khi hỏng, ML / hybrid | Thêm dao | McNemar p | WATCH mỗi đời dao, ML / hybrid |
+|---|---|---|---|---|---|
+| 7 | 506 | 88,3% / 91,7% | 17 | 2e-5 | 4,9 / 6,4 |
+| 8 | 512 | 87,1% / 89,8% | 14 | 1e-4 | 5,0 / 6,5 |
+| 9 | 494 | 89,5% / 91,3% | 9 | 4e-3 | 5,2 / 6,7 |
+
+**Đọc kết quả:**
+- Ở INSPECT, hybrid bắt thêm 9 đến 15 ca trên mỗi bộ, đều là PWF ở vùng công suất cực trị mà mô hình ít gặp khi train; luật PWF bắt đủ. Precision không giảm vì luật lõi không báo nhầm.
+- Tầng WATCH cho cửa sổ mòn dao báo trước thêm 9 đến 17 con dao hỏng trên khoảng 500, đổi lại khoảng 1,5 lần WATCH mỗi đời dao.
+- Hybrid luôn chứa mọi cảnh báo của ML, nên khác biệt chỉ theo một chiều; McNemar ở đây là kiểm định dấu trên các ca chỉ hybrid bắt.
+
+**Giới hạn:** nhãn sinh bằng chính các luật mà hybrid dùng, nên dữ liệu này thiên về luật. Kết quả cho thấy hybrid vá chỗ yếu nào của mô hình trong thế giới AI4I, không chứng minh hiệu quả ở xưởng thật. Dữ liệu chỉ dùng để đánh giá, không dùng để train. Tỉ lệ OSF cao hơn AI4I khoảng 39% và HDF thấp hơn khoảng 24%.
+
+Code và kết quả: `experiments/augmentation/`. Các so sánh mô hình khác, gồm Random Forest, MLP và FT-Transformer: `experiments/model_comparison/`.
