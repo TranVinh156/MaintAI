@@ -19,6 +19,8 @@
   <properties>
     <java.version>21</java.version>
     <anthropic.version>3.2.0</anthropic.version>
+    <!-- 2.8.x là dòng springdoc cho Spring Boot 3.4 -->
+    <springdoc.version>2.8.8</springdoc.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- 1.21.4+: tương thích Docker Engine 29 (API tối thiểu 1.44). Ghi đè bản mặc định của Spring Boot BOM. -->
     <testcontainers.version>1.21.4</testcontainers.version>
@@ -49,6 +51,12 @@
       <groupId>com.anthropic</groupId>
       <artifactId>anthropic-java</artifactId>
       <version>${anthropic.version}</version>
+    </dependency>
+    <!-- Swagger UI + OpenAPI tại /api/docs (bật bằng API_DOCS_ENABLED, xem application.yml) -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>${springdoc.version}</version>
     </dependency>
 
     <dependency>

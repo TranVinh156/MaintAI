@@ -340,17 +340,29 @@ export interface MaintenanceReference {
   version: string;
   keyPoints: string[];
   recommendationTitle: string;
+  /** Nguồn gốc nội dung của khuyến nghị liên quan (null nếu đoạn không gắn với khuyến nghị nào). */
+  recommendationOrigin?: ContentOrigin | null;
   isSample?: boolean;
 }
+
+/**
+ * Ai viết nội dung khuyến nghị:
+ * LLM = mô hình ngôn ngữ soạn (đã qua Guard, có thể sai) · HANDBOOK = nguyên văn sổ tay / quy định an toàn ·
+ * TEMPLATE = checklist chuẩn · SYSTEM = câu cố định do hệ thống chèn.
+ */
+export type ContentOrigin = 'LLM' | 'HANDBOOK' | 'TEMPLATE' | 'SYSTEM';
 
 export interface MaintenanceRecommendation {
   id: string;
   title: string;
   body: string;
   referenceId: string;
+  origin: ContentOrigin;
 }
 
 export interface MaintenanceBriefPayload {
   recommendations: MaintenanceRecommendation[];
   references: MaintenanceReference[];
+  /** Mô hình đã soạn các mục origin = LLM (vd. "qwen3.5:9b"). */
+  llmModel?: string | null;
 }

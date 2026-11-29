@@ -20,6 +20,9 @@ test('AC-06 KTV xem hướng dẫn bảo trì do AI soạn, có quy định an t
     expect(brief.status, `brief ở trạng thái ${brief.status} (${brief.error ?? 'không có lỗi'}), không phải nội dung AI`).toBe('READY');
     expect(brief.recommendations!.some(r => r.kind === 'SAFETY')).toBeTruthy();
     expect(brief.recommendations!.some(r => r.kind === 'STEP' && r.referenceId !== ''), 'bước do AI soạn phải có trích dẫn').toBeTruthy();
+    // Đánh dấu nguồn gốc: khối an toàn là nguyên văn sổ tay, bước READY do LLM sinh.
+    expect(brief.recommendations!.filter(r => r.kind === 'SAFETY').every(r => r.origin === 'HANDBOOK')).toBeTruthy();
+    expect(brief.recommendations!.filter(r => r.kind === 'STEP').every(r => r.origin === 'LLM')).toBeTruthy();
   });
 
   await when(`KTV ${tech.name} tiếp nhận việc và mở tab Hướng dẫn bảo trì`, async () => {
@@ -35,6 +38,13 @@ test('AC-06 KTV xem hướng dẫn bảo trì do AI soạn, có quy định an t
     await expect(items.first()).toBeVisible();
     await expect(items.first()).toHaveText(/^An toàn · /);
     await expect(page.getByRole('heading', { name: /An toàn · .*LOTO/ })).toBeVisible();
+  });
+
+  await then('đoạn do AI soạn được gắn nhãn, khác với nguyên văn sổ tay', async () => {
+    const card = (heading: RegExp) => page.locator('[data-origin]').filter({ has: page.getByRole('heading', { level: 3, name: heading }) });
+    await expect(card(/An toàn · .*LOTO/).getByText('Nguyên văn sổ tay', { exact: true })).toBeVisible();
+    await expect(card(/An toàn · .*LOTO/).getByText('AI soạn', { exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-origin="LLM"]').first().getByText('AI soạn', { exact: true })).toBeVisible();
   });
 
   await when('KTV đánh giá khuyến nghị đầu tiên là Phù hợp và gửi phản hồi', async () => {

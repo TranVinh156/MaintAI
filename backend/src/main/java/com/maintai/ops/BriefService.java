@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @Profile("api")
 public class BriefService {
+    static final String HANDBOOK = "HANDBOOK";
     private final JdbcTemplate jdbc;
     private final Rows rows;
     private final TransactionTemplate tx;
@@ -93,13 +94,15 @@ public class BriefService {
 
         List<Map<String, Object>> recs = new ArrayList<>();
         Map<Long, String> recTitleByChunk = new LinkedHashMap<>();
+        Map<Long, String> recOriginByChunk = new LinkedHashMap<>();
         for (Map<String, Object> s : safety) {
             long cid = ((Number) s.get("chunk_id")).longValue();
             Map<String, Object> r = refs.get(cid);
             String heading = (String) r.get("heading");
             String title = "An toàn · " + heading.substring(heading.lastIndexOf('·') + 1).trim();
-            recs.add(rec("safety-" + cid, title, (String) r.get("content"), "chunk-" + cid, "SAFETY"));
+            recs.add(rec("safety-" + cid, title, (String) r.get("content"), "chunk-" + cid, "SAFETY", HANDBOOK));
             recTitleByChunk.putIfAbsent(cid, title);
+            recOriginByChunk.putIfAbsent(cid, HANDBOOK);
         }
         Set<Object> seen = new HashSet<>();
         for (Map<String, Object> i : items) {
@@ -108,10 +111,12 @@ public class BriefService {
             }
             String title = "STEP".equals(i.get("kind")) ? (String) i.get("title") : "Điều chưa chắc chắn · " + i.get("title");
             Number cid = (Number) i.get("chunk_id");
+            String origin = (String) i.get("origin");
             recs.add(rec("item-" + i.get("item_id"), title, (String) i.get("body"), cid == null ? "" : "chunk-" + cid,
-                    (String) i.get("kind")));
+                    (String) i.get("kind"), origin));
             if (cid != null) {
                 recTitleByChunk.putIfAbsent(cid.longValue(), title);
+                recOriginByChunk.putIfAbsent(cid.longValue(), origin);
             }
         }
 
@@ -128,6 +133,7 @@ public class BriefService {
             ref.put("version", (sample ? "Bản mẫu " : "Phiên bản ") + r.get("doc_version"));
             ref.put("keyPoints", r.get("key_points"));
             ref.put("recommendationTitle", recTitleByChunk.getOrDefault(cid, ""));
+            ref.put("recommendationOrigin", recOriginByChunk.get(cid));
             ref.put("isSample", sample);
             ref.put("citation", r.get("ref"));
             references.add(ref);
@@ -137,13 +143,18 @@ public class BriefService {
         return out;
     }
 
-    private static Map<String, Object> rec(String id, String title, String body, String referenceId, String kind) {
+    /**
+     * origin = ai viết nội dung hiển thị: LLM (mô hình soạn, đã qua Guard), TEMPLATE (checklist chuẩn), SYSTEM (câu cố
+     * định của hệ thống) — lấy từ brief_items.origin — hoặc HANDBOOK (khối an toàn, nguyên văn sổ tay).
+     */
+    private static Map<String, Object> rec(String id, String title, String body, String referenceId, String kind, String origin) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
         m.put("title", title);
         m.put("body", body);
         m.put("referenceId", referenceId);
         m.put("kind", kind);
+        m.put("origin", origin);
         return m;
     }
 

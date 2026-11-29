@@ -1,6 +1,6 @@
 import type {
-  AbsenceReason, Alert, AlertStatus, BackendRole, Criticality, MachineStatus, Priority, ShiftStatus, UserSkill, WorkOrder,
-  WorkOrderStatus,
+  AbsenceReason, Alert, AlertStatus, BackendRole, ContentOrigin, Criticality, MachineStatus, Priority, ShiftStatus, UserSkill,
+  WorkOrder, WorkOrderStatus,
 } from '@/domain';
 
 /**
@@ -97,6 +97,17 @@ export const workOrderCodeLabel: Record<string, WorkOrderStatus> = {
 
 export const originLabel: Record<NonNullable<WorkOrder['origin']>, string> = {
   ALERT: 'Từ cảnh báo', PM: 'Bảo trì định kỳ', MANUAL: 'Tạo thủ công',
+};
+
+/** Ai viết nội dung khuyến nghị bảo trì. Chỉ LLM là nội dung do AI sinh; còn lại là văn bản có sẵn. */
+export const contentOrigin: Record<ContentOrigin, { label: string; tone: StatusTone; hint: string }> = {
+  LLM: {
+    label: 'AI soạn', tone: 'info',
+    hint: 'Do mô hình ngôn ngữ soạn từ đoạn sổ tay được trích và đã qua Guard kiểm tra, nhưng vẫn có thể sai. Mở mục sổ tay để đối chiếu.',
+  },
+  HANDBOOK: { label: 'Nguyên văn sổ tay', tone: 'success', hint: 'Chép nguyên văn từ sổ tay / quy định an toàn, không qua AI.' },
+  TEMPLATE: { label: 'Checklist chuẩn', tone: 'neutral', hint: 'Bước trong checklist chuẩn của nhà máy, không qua AI.' },
+  SYSTEM: { label: 'Hệ thống', tone: 'neutral', hint: 'Câu cố định do hệ thống chèn, không qua AI.' },
 };
 
 export const OPEN_WORK_ORDER: WorkOrderStatus[] = ['Chờ tiếp nhận', 'Đang xử lý'];

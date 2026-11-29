@@ -123,6 +123,7 @@ Mỗi tone có cặp **`<tone>`** (chữ/icon) và **`<tone>-soft`** (nền): `s
 | `ToneBadge` | Badge theo tone cho trạng thái của phân hệ quản lý (ca, máy backend…). Tone lấy từ `lib/status` |
 | `PriorityBadge` | Mức ưu tiên công việc (Khẩn / Thường / Thấp) |
 | `SkillBadge` | Kỹ năng / chứng chỉ; đỏ = hết hạn, vàng = hết hạn trong 30 ngày |
+| `OriginBadge` | Nguồn gốc nội dung khuyến nghị: **AI soạn** (LLM) / Nguyên văn sổ tay / Checklist chuẩn / Hệ thống. Nội dung do LLM sinh luôn phải gắn badge này |
 | `DescriptionList` | Lưới cặp nhãn – giá trị (hồ sơ máy, công việc) |
 | `ProgressBar` | Thanh tiến độ mảnh trên `<progress>` (tiến độ checklist công việc) |
 

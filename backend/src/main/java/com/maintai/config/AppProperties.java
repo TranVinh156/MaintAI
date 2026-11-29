@@ -32,8 +32,12 @@ public record AppProperties(
 
     public record Worker(int pollSeconds, int lockTimeoutSeconds, int maxAttempts, boolean copilotEnabled) {}
 
-    /** provider: offline | anthropic (model) | openai_compat (baseUrl, localModel, apiKey — vLLM tự host). */
-    public record Llm(String provider, String model, int timeoutSeconds, String baseUrl, String localModel, String apiKey) {}
+    /**
+     * provider: offline | anthropic (model) | openai_compat (baseUrl, localModel, apiKey — vLLM/Ollama tự host).
+     * reasoningEffort: gửi thành {@code reasoning_effort} khi khác rỗng (Ollama: "none" để tắt thinking).
+     */
+    public record Llm(String provider, String model, int timeoutSeconds, String baseUrl, String localModel, String apiKey,
+                      String reasoningEffort) {}
 
     public record Simulator(String apiUrl, String apiKey, double intervalSeconds, double failureRate,
                             double faultRate, String machines, long seed) {}

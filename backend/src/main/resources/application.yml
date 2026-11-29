@@ -56,6 +56,7 @@ maintai:
     base-url: ${LOCAL_LLM_BASE_URL:}
     local-model: ${LOCAL_LLM_MODEL:}
     api-key: ${VLLM_API_KEY:}
+    reasoning-effort: ${LLM_REASONING_EFFORT:}   # Ollama: "none" (bỏ qua chat_template_kwargs); vLLM: để trống
   simulator:
     api-url: ${SIM_API_URL:http://localhost:8080}
     api-key: ${SIM_API_KEY:mk_ingest_demo_7f3a9c2e5b1d4f60}
@@ -67,6 +68,20 @@ maintai:
   seed:
     hours: ${SEED_HOURS:2}
     force: ${SEED_FORCE:false}
+
+# Swagger UI: /api/docs/swagger-ui.html — OpenAPI JSON: /api/docs/openapi
+# Đặt dưới /api/ để đi qua Nginx sẵn có. Mặc định TẮT (production); docker-compose bật theo API_DOCS_ENABLED.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+    path: /api/docs/openapi
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+    path: /api/docs/swagger-ui.html
+    persist-authorization: true   # giữ Bearer token đã nhập khi tải lại trang
+    tags-sorter: alpha
+    operations-sorter: alpha
+  writer-with-order-by-keys: true
 
 logging.level:
   com.maintai: INFO

@@ -75,6 +75,30 @@ def test_allow_origin_is_never_wildcard(client, sup_token):
         assert r.headers.get("Access-Control-Allow-Origin") != "*"
 
 
+# Proxy TLS đứng trước Nginx (Tailscale Funnel, Cloudflare Tunnel...): trình duyệt gửi Origin https://<host>, Nginx chỉ
+# nhận HTTP. Bug 2026-11-05: Nginx ghi đè X-Forwarded-Proto bằng $scheme (= http) nên Spring thấy lệch scheme và trả 403
+# "Invalid CORS request" cho mọi POST khi public hệ thống qua HTTPS.
+PROXY_HOST = "maintai-demo.example.ts.net"
+PROXY_HEADERS = {"Host": PROXY_HOST, "X-Forwarded-Proto": "https", "X-Forwarded-Host": PROXY_HOST}
+
+
+def test_behind_https_proxy_same_origin_ok(client):
+    h = {**PROXY_HEADERS, "Origin": f"https://{PROXY_HOST}"}
+    r = client.post("/api/auth/supervisor/login", json=LOGIN, headers=h)
+    assert r.status_code == 200, f"{r.status_code} {r.text[:200]}"
+    tok = r.json()["accessToken"]
+    r = client.post("/api/alerts/CB-99999999/escalate", json={"note": "x"}, headers={**h, **bearer(tok)})
+    assert r.status_code != 403 and "cors" not in r.text.lower(), f"{r.status_code} {r.text[:200]}"
+
+
+def test_behind_https_proxy_foreign_origin_still_rejected(client):
+    r = client.post("/api/auth/supervisor/login", json=LOGIN, headers={**PROXY_HEADERS, "Origin": EVIL})
+    assert r.status_code == 403, r.status_code
+    # Lệch scheme (http vs https) cùng host vẫn là khác origin.
+    r = client.post("/api/auth/supervisor/login", json=LOGIN, headers={**PROXY_HEADERS, "Origin": f"http://{PROXY_HOST}"})
+    assert r.status_code == 403, r.status_code
+
+
 def test_vite_dev_origin_preflight_allowed(client):
     """FE chạy `npm run dev` (5173) gọi thẳng API: CORS_ORIGINS mặc định phải cho phép."""
     r = client.options("/api/auth/supervisor/login", headers={

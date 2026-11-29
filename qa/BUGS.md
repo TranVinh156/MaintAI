@@ -18,11 +18,22 @@ Chạy riêng các test bug: `cd qa && .venv/Scripts/python -m pytest -m bug -p 
 | QA-API-02 | Thấp | `POST /api/work-orders/:id/recommendation-feedback` | maintai-d8 | **Đã sửa**, QA xác nhận qua HTTP 2026-11-04 |
 | QA-API-01 | Thấp | `POST /api/ingest` (gửi lại) | maintai-d8 | **Đã sửa**, QA xác nhận qua HTTP 2026-11-04 |
 | QA-BE-05 | Thấp | ánh xạ lỗi validate tham số (`@Validated`) | phiên setup kiểm thử | **Đã sửa** 2026-11-05, JUnit `OperationsControllerComponentTest` xác nhận |
+| QA-E2E-01 | **Cao** (CI nightly luôn đỏ) | dữ liệu E2E phụ thuộc giờ chạy | chưa giao | **Mở** 2026-11-06 |
 
 > **2026-11-04:** backend chuyển từ Python sang Java 21 + Spring Boot. Bốn bug QA-BE-* được mang sang bản Java và sẽ được kiểm lại qua HTTP (`qa/api`).
 > `qa/backend_unit` chỉ áp dụng cho bản Python và tự bỏ qua khi không còn `backend/app`. Unit test của bản Java nằm ở `backend/src/test` (JUnit, do đội backend viết).
 
 ---
+
+### QA-E2E-01: Bậc 5–6 đỏ ngoài giờ ca (22:00–06:00 và Chủ nhật), kể cả job nightly của CI
+- **Tái hiện:** chạy `bash qa/e2e/run.sh` lúc 01:10 (giờ VN) ngày 2026-11-06: 7 test Playwright đỏ (navigation KTV, AC-01…AC-06) với
+  "không còn máy trống cảnh báo để chạy E2E"; `qa/api` bỏ qua 22 test `test_workflow.py` cùng lý do. 12 test Playwright và 76 test API còn lại đạt.
+- **Nguyên nhân:** `db/seed/demo_data.sql` chỉ xếp lịch ca 06:00–14:00 và 14:00–22:00, thứ Hai–thứ Bảy. Ngoài khung đó
+  `Mappers.machineStatus` trả `off-hours` cho mọi máy không có nguy cơ (46/47 máy), mà `MaintaiApi.freeMachine` (qa/e2e/support/api.ts)
+  và helper tương ứng của `qa/api` loại máy `off-hours`. Cron của `.github/workflows/qa.yml` là `0 18 * * *` = 01:00 giờ VN, đúng vào khung này.
+- **Ảnh hưởng:** kết quả E2E phụ thuộc đồng hồ: job nightly đỏ mỗi đêm, và chạy tay buổi tối/Chủ nhật cũng đỏ, che mất hồi quy thật.
+- **Hướng sửa (đề xuất):** stack E2E nạp thêm lịch ca phủ 24/7 cho mọi khu (seed riêng qua `qa/e2e/docker-compose.e2e.yml`), hoặc đổi cron sang giờ trong ca
+  (vd. `0 3 * * 1-6` = 10:00 giờ VN). Cách đầu tất định hơn.
 
 ### QA-BE-05: Tham số query vượt ràng buộc trả 500 thay vì 422
 - **Tái hiện:** `backend/src/test/java/com/maintai/ops/OperationsControllerComponentTest.java::limitOutOfRangeIs422` (`GET /api/alerts?limit=0`)

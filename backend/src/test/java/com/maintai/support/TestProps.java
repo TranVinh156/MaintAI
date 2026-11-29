@@ -32,7 +32,7 @@ public final class TestProps {
         return new AppProperties(appEnv, STRONG_SECRET, 3600, otpDevCode, 300, 5, inferenceMode, mlUrl, mlTimeoutMs,
                 ingestPaused, false, 60, 1500, false, corsOrigins, "Asia/Ho_Chi_Minh", "../ml/data/ai4i2020.csv",
                 new AppProperties.Worker(5, 120, 3, false),
-                new AppProperties.Llm("offline", "claude-opus-5-5", 60, "", "", ""),
+                new AppProperties.Llm("offline", "claude-opus-5-5", 60, "", "", "", ""),
                 new AppProperties.Simulator("http://localhost:8080", "k", 600, 0.02, 0.01, "", 7),
                 new AppProperties.Seed(2, false));
     }

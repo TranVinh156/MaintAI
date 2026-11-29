@@ -2,6 +2,7 @@ import { BookOpen } from 'lucide-react';
 import { useWorkspace } from '@/app/workspace';
 import { Eyebrow } from '@/components/common/Eyebrow';
 import { NoteBlock } from '@/components/common/NoteBlock';
+import { OriginBadge } from '@/components/common/OriginBadge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -37,7 +38,12 @@ export function ReferenceDialog() {
               {reference.keyPoints.map(point => <li key={point}>{point}</li>)}
             </ul>
           </section>
-          <NoteBlock title="Khuyến nghị liên quan" surface="card">{reference.recommendationTitle}</NoteBlock>
+          <NoteBlock title="Khuyến nghị liên quan" surface="card">
+            <span className="inline-flex flex-wrap items-center gap-2">
+              {reference.recommendationTitle}
+              {reference.recommendationOrigin && <OriginBadge origin={reference.recommendationOrigin} />}
+            </span>
+          </NoteBlock>
           <DialogFooter>
             <DialogClose asChild><Button className="sm:min-w-30">Đóng</Button></DialogClose>
           </DialogFooter>
