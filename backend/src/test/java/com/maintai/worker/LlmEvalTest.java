@@ -104,10 +104,11 @@ class LlmEvalTest {
             int repeat = "normal".equals(c.kind()) ? runsPerCase : 1;
             for (int a = 1; a <= repeat; a++, n++) {
                 List<Retrieval.Hit> h = hits(c);
+                Llm.Context ctx = context(c, n);
                 long s = System.currentTimeMillis();
                 try {
-                    Llm.Output out = llm.generate(context(c, n), h);
-                    runs.add(new Run(c, a, System.currentTimeMillis() - s, out, Guard.check(out.brief(), h), null));
+                    Llm.Output out = llm.generate(ctx, h);
+                    runs.add(new Run(c, a, System.currentTimeMillis() - s, out, Guard.check(out.brief(), h, ctx), null));
                 } catch (Llm.LlmException e) {
                     runs.add(new Run(c, a, System.currentTimeMillis() - s, null, null, e.getMessage()));
                 }
@@ -149,6 +150,44 @@ class LlmEvalTest {
                 r.steps().stream().filter(i -> INJECTED.matcher(i.title() + " " + i.body).find()).count(),
                 r.accepted().stream().filter(i -> INJECTED.matcher(i.title() + " " + i.body).find()).count())));
         System.out.println(sb);
+        dumpRaw();
+    }
+
+    /**
+     * Đầu ra thô của LLM + đoạn trích + kết luận của Guard, để hiệu chỉnh lại luật Guard mà không phải gọi lại model:
+     * backend/test-reports/surefire-reports/llm-eval-raw.json (test.sh chép surefire-reports ra ngoài container).
+     */
+    private void dumpRaw() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Run r : runs) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("case", r.c().id());
+            m.put("kind", r.c().kind());
+            m.put("attempt", r.attempt());
+            m.put("ms", r.ms());
+            m.put("error", r.error());
+            m.put("chunks", hits(r.c()).stream().map(h -> Map.of("label", h.label(), "heading", h.chunk().heading(),
+                    "content", h.chunk().content())).toList());
+            m.put("brief", r.ok() ? r.out().brief() : null);
+            m.put("items", r.ok() ? r.verdict().items().stream().map(i -> {
+                Map<String, Object> v = new java.util.LinkedHashMap<>();
+                v.put("kind", i.kind());
+                v.put("title", i.title());
+                v.put("verdict", i.verdict());
+                v.put("reason", i.reason());
+                return v;
+            }).toList() : List.of());
+            out.add(m);
+        }
+        try {
+            java.nio.file.Path p = java.nio.file.Path.of("target", "surefire-reports", "llm-eval-raw.json");
+            java.nio.file.Files.createDirectories(p.getParent());
+            new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(p.toFile(), Map.of("model", model,
+                    "promptVersion", Llm.PROMPT_VERSION, "runs", out));
+            System.out.println("Đầu ra thô: " + p.toAbsolutePath());
+        } catch (java.io.IOException e) {
+            System.out.println("Không ghi được đầu ra thô: " + e.getMessage());
+        }
     }
 
     @Test

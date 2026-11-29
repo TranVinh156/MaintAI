@@ -1,6 +1,7 @@
 package com.maintai.ops;
 
 import com.maintai.common.Rows;
+import com.maintai.common.ApiException;
 import com.maintai.common.TraceFilter;
 import com.maintai.security.CurrentUser;
 import com.maintai.security.SseAuth;
@@ -169,6 +170,20 @@ public class OperationsController {
     @GetMapping("/work-orders/{code}/maintenance-brief")
     public Map<String, Object> maintenanceBrief(@PathVariable String code, CurrentUser user) {
         return briefs.forAlertId(workflow.workOrderRow(code, user).get("alert_id"));
+    }
+
+    /** Nút "Tạo lại hướng dẫn" của KTV: cùng quyền xem với GET ở trên, và chỉ khi công việc còn mở. */
+    @PostMapping("/work-orders/{code}/maintenance-brief")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Map<String, Object> regenerateMaintenanceBrief(@PathVariable String code, CurrentUser user, HttpServletRequest req) {
+        Map<String, Object> wo = workflow.workOrderRow(code, user);
+        if (wo.get("alert_code") == null) {
+            throw ApiException.unprocessable("Công việc " + code + " không gắn cảnh báo nguy cơ hỏng nên không có hướng dẫn để tạo lại.");
+        }
+        if (!List.of("PENDING_ACCEPT", "IN_PROGRESS").contains(wo.get("status"))) {
+            throw ApiException.conflict("Công việc " + code + " đã đóng.");
+        }
+        return briefs.regenerate(workflow.alertRow((String) wo.get("alert_code")), user, TraceFilter.of(req));
     }
 
     @PostMapping("/work-orders/{code}/acknowledge")

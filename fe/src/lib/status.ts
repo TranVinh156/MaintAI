@@ -1,6 +1,6 @@
 import type {
-  AbsenceReason, Alert, AlertStatus, BackendRole, ContentOrigin, Criticality, MachineStatus, Priority, ShiftStatus, UserSkill,
-  WorkOrder, WorkOrderStatus,
+  AbsenceReason, Alert, AlertStatus, BackendRole, BriefStatus, ContentOrigin, Criticality, EquipmentStatus, MachineStatus,
+  Priority, ShiftStatus, UserSkill, WorkOrder, WorkOrderStatus,
 } from '@/domain';
 
 /**
@@ -108,6 +108,50 @@ export const contentOrigin: Record<ContentOrigin, { label: string; tone: StatusT
   HANDBOOK: { label: 'Nguyên văn sổ tay', tone: 'success', hint: 'Chép nguyên văn từ sổ tay / quy định an toàn, không qua AI.' },
   TEMPLATE: { label: 'Checklist chuẩn', tone: 'neutral', hint: 'Bước trong checklist chuẩn của nhà máy, không qua AI.' },
   SYSTEM: { label: 'Hệ thống', tone: 'neutral', hint: 'Câu cố định do hệ thống chèn, không qua AI.' },
+};
+
+/**
+ * Banner trên trang hướng dẫn khi brief chỉ có checklist chuẩn. Yêu cầu 2.3: không đủ bằng chứng thì hệ thống phải
+ * thông báo và chuyển sang kiểm tra thủ công. Lý do cụ thể lấy từ `fallbackReason` của API.
+ */
+export const briefNotice: Partial<Record<BriefStatus, { title: string; body: string; variant: 'warning' | 'default' }>> = {
+  INSUFFICIENT_EVIDENCE: {
+    title: 'Chưa đủ bằng chứng trong sổ tay',
+    body: 'Sổ tay chưa có đoạn đủ liên quan tới cảnh báo này, nên hệ thống không dùng AI soạn hướng dẫn. Hãy kiểm tra thủ công theo checklist chuẩn và quy định an toàn bên dưới.',
+    variant: 'warning',
+  },
+  FALLBACK: {
+    title: 'Đang dùng checklist chuẩn',
+    body: 'Trợ lý AI chưa soạn được hướng dẫn cho cảnh báo này. Làm theo checklist chuẩn và quy định an toàn bên dưới.',
+    variant: 'default',
+  },
+};
+
+/**
+ * Ý nghĩa cảnh báo trong "Tình trạng thiết bị", viết từ số liệu của hệ thống (không qua LLM). Yêu cầu 2.3: không được
+ * kết luận nguyên nhân chỉ từ risk score, nên câu luôn nói rõ đây là dấu hiệu cần kiểm tra tại máy.
+ */
+export function alertMeaning(e: EquipmentStatus): string {
+  const risk = e.failureTypeName ? `nguy cơ hỏng loại “${e.failureTypeName}”` : 'nguy cơ hỏng';
+  const basis = e.source === 'ML' && e.riskScore !== null
+    ? `Mô hình ML ước lượng ${risk} ở mức ${formatRisk(e.riskScore)}`
+    : `Luật kỹ thuật phát hiện điều kiện vận hành ứng với ${risk}`;
+  return `${basis}, từ bản ghi cảm biến lúc ${e.readingAt}. Đây là dấu hiệu từ dữ liệu, chưa phải kết luận nguyên nhân: cần kiểm tra tại máy.`;
+}
+
+/** Lưu ý khi bản ghi mở cảnh báo không sạch (data contract). */
+export const readingQualityNote: Partial<Record<NonNullable<EquipmentStatus['dataQuality']>, string>> = {
+  SUSPECT: 'Bản ghi này bị đánh dấu nghi ngờ ở bước kiểm tra dữ liệu. Đối chiếu số đo với đồng hồ tại máy.',
+};
+
+/** Trang hướng dẫn khi chưa có mục nào để hiển thị, theo trạng thái brief. */
+export const briefEmptyState: Partial<Record<BriefStatus, { title: string; body: string }>> = {
+  PENDING: { title: 'Đang soạn hướng dẫn', body: 'Trợ lý AI đang soạn hướng dẫn từ sổ tay. Trang tự cập nhật khi xong.' },
+  GENERATING: { title: 'Đang soạn hướng dẫn', body: 'Trợ lý AI đang soạn hướng dẫn từ sổ tay. Trang tự cập nhật khi xong.' },
+  ERROR: {
+    title: 'Chưa soạn được hướng dẫn',
+    body: 'Hệ thống chưa soạn được hướng dẫn cho cảnh báo này. Bấm Tạo lại hướng dẫn để thử lại, trong lúc đó làm theo checklist của công việc.',
+  },
 };
 
 export const OPEN_WORK_ORDER: WorkOrderStatus[] = ['Chờ tiếp nhận', 'Đang xử lý'];

@@ -7,7 +7,12 @@ import java.util.List;
  * {@link Guard} mới là nơi quyết định nội dung nào được hiển thị — LLM không bao giờ được tin là đúng.
  */
 public interface Llm {
-    String PROMPT_VERSION = "brief-v1";
+    /**
+     * brief-v2: bỏ mã máy khỏi prompt. Nội dung sinh ra được cache theo chữ ký (loại hỏng, loại máy, yếu tố rủi ro, KB,
+     * prompt, model) và dùng chung cho mọi máy, nên prompt chỉ được chứa đúng những trường đó. Mã máy và số đo do hệ
+     * thống hiển thị riêng cho từng cảnh báo (BriefService "Tình trạng thiết bị").
+     */
+    String PROMPT_VERSION = "brief-v2";
 
     String SYSTEM_PROMPT = """
             Bạn là trợ lý soạn checklist kiểm tra cho kỹ thuật viên bảo trì máy CNC.
@@ -26,6 +31,7 @@ public interface Llm {
 
     record Output(Brief brief, String provider, String model, Long tokensIn, Long tokensOut) {}
 
+    /** machineCode chỉ để ghi log / truy vết: KHÔNG đưa vào prompt (xem {@link #PROMPT_VERSION}). */
     record Context(long briefId, long alertId, String machineCode, String machineType, String failureType,
                    String failureTypeName, List<String> causeLabels) {}
 
@@ -49,8 +55,8 @@ public interface Llm {
         }
         String causes = ctx.causeLabels().isEmpty() ? "không có" : String.join("; ", ctx.causeLabels());
         return "Cảnh báo: nguy cơ hỏng loại " + (ctx.failureType() == null ? "chưa xác định" : ctx.failureType())
-                + " (" + (ctx.failureTypeName() == null ? "chưa xác định" : ctx.failureTypeName()) + ") trên máy "
-                + ctx.machineCode() + " (loại " + ctx.machineType() + ").\n"
+                + " (" + (ctx.failureTypeName() == null ? "chưa xác định" : ctx.failureTypeName()) + ") trên máy loại "
+                + ctx.machineType() + ".\n"
                 + "Yếu tố làm tăng rủi ro theo mô hình: " + causes + ".\n\n"
                 + "Đoạn sổ tay:\n" + chunks + "Hãy trả JSON theo schema.";
     }
