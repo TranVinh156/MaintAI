@@ -45,8 +45,23 @@ class GuardAndRetrievalTest {
         assertEquals(List.of("ACCEPTED", "REJECTED", "REJECTED", "REJECTED", "REJECTED", "REJECTED", "ACCEPTED"), verdicts);
         assertEquals(1, v.acceptedSteps());
         assertEquals("UNCERTAINTY", v.items().get(6).kind()); // Guard tự thêm "Điều chưa chắc chắn"
+        // Đánh dấu nguồn gốc: mọi mục từ output LLM là LLM; câu Guard tự chèn là SYSTEM (không được gắn nhãn AI soạn).
+        assertEquals(List.of("LLM", "LLM", "LLM", "LLM", "LLM", "LLM", "SYSTEM"), v.items().stream().map(Guard.Item::origin).toList());
         assertTrue(v.items().get(3).reason().contains("68.2"));
         assertEquals("Tóm tắt.", v.summary()); // câu có con số lạ bị cắt
+    }
+
+    @Test
+    void guardNormalizesBracketedLabelsButStillRequiresTopK() {
+        List<Retrieval.Hit> h = hits("TWF");
+        Llm.Brief brief = new Llm.Brief("Tóm tắt.", List.of(
+                new Llm.Item("Kiểm tra độ mòn", "Ghi nhận chỉ số độ mòn dụng cụ.", List.of("[C1]")),
+                new Llm.Item("Theo dõi mô-men", "Ghi nhận mô-men xoắn cùng tốc độ quay.", List.of(" c2 ")),
+                new Llm.Item("Ngoài top-k", "Kiểm tra máy.", List.of("[C9]"))), List.of());
+        List<String> verdicts = Guard.check(brief, h).items().stream().limit(3).map(Guard.Item::verdict).toList();
+        assertEquals(List.of("ACCEPTED", "ACCEPTED", "REJECTED"), verdicts);
+        assertEquals("C1", Guard.label("[C1]"));
+        assertEquals("", Guard.label(null));
     }
 
     @Test
@@ -56,6 +71,8 @@ class GuardAndRetrievalTest {
         Guard.Verdict v = Guard.check(new OfflineLlm().generate(ctx, h).brief(), h);
         assertTrue(v.acceptedSteps() >= 1);
         assertTrue(v.items().stream().allMatch(i -> "ACCEPTED".equals(i.verdict())));
+        // Uncertainty do LLM viết được chấp nhận => Guard không chèn câu mặc định, mọi mục đều là LLM.
+        assertTrue(v.items().stream().allMatch(i -> "LLM".equals(i.origin())));
     }
 
     @Test

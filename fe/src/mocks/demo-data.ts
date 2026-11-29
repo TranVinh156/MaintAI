@@ -1,6 +1,6 @@
 import { AREAS } from '@/lib/constants';
 import { DEFAULT_MACHINE_KIND, FACTORY_PLAN } from '@/lib/factory-layout';
-import type { Alert, Machine, MaintenanceBriefPayload, MaintenanceReference, WorkOrder } from '@/domain';
+import type { Alert, Machine, MaintenanceBriefPayload, MaintenanceRecommendation, MaintenanceReference, WorkOrder } from '@/domain';
 
 /** Dữ liệu mẫu cho chế độ xem thử (khi chưa cấu hình VITE_API_BASE_URL). */
 
@@ -11,10 +11,10 @@ export const checklistLabels = [
   'Lưu kết quả quan sát vào cảnh báo.',
 ];
 
-const maintenanceRecommendations = [
-  { id: 'rec-1', title: 'Kiểm tra độ mòn dụng cụ cắt', body: 'Đối chiếu mép cắt và ghi nhận mức độ mòn trước khi vận hành lại.', referenceId: 'ref-tool-wear' },
-  { id: 'rec-2', title: 'Kiểm tra mô-men xoắn', body: 'So sánh mô-men đo được với ngưỡng vận hành của máy.', referenceId: 'ref-torque' },
-  { id: 'rec-3', title: 'Xác nhận thông số sau xử lý', body: 'Chạy thử có kiểm soát và ghi lại nhiệt độ cùng tốc độ quay.', referenceId: 'ref-post-service' },
+const maintenanceRecommendations: MaintenanceRecommendation[] = [
+  { id: 'rec-1', title: 'Kiểm tra độ mòn dụng cụ cắt', body: 'Đối chiếu mép cắt và ghi nhận mức độ mòn trước khi vận hành lại.', referenceId: 'ref-tool-wear', origin: 'LLM' },
+  { id: 'rec-2', title: 'Kiểm tra mô-men xoắn', body: 'So sánh mô-men đo được với ngưỡng vận hành của máy.', referenceId: 'ref-torque', origin: 'LLM' },
+  { id: 'rec-3', title: 'Xác nhận thông số sau xử lý', body: 'Chạy thử có kiểm soát và ghi lại nhiệt độ cùng tốc độ quay.', referenceId: 'ref-post-service', origin: 'LLM' },
 ];
 
 export const referenceExamples: Record<string, MaintenanceReference> = {
@@ -28,6 +28,7 @@ export const referenceExamples: Record<string, MaintenanceReference> = {
     version: 'Bản mẫu 1.0',
     keyPoints: ['Ghi lại chỉ số độ mòn hiển thị của máy.', 'Mô tả dấu hiệu quan sát được trên dụng cụ.', 'Đối chiếu giới hạn theo tài liệu của model máy.'],
     recommendationTitle: 'Kiểm tra độ mòn dụng cụ cắt',
+    recommendationOrigin: 'LLM',
     isSample: true,
   },
   'rec-2': {
@@ -40,6 +41,7 @@ export const referenceExamples: Record<string, MaintenanceReference> = {
     version: 'Bản mẫu 1.0',
     keyPoints: ['Ghi nhận mô-men và tốc độ quay cùng thời điểm.', 'Dùng ngưỡng của đúng model máy.', 'Lưu kết quả đo để đối chiếu sau bảo trì.'],
     recommendationTitle: 'Kiểm tra mô-men xoắn',
+    recommendationOrigin: 'LLM',
     isSample: true,
   },
   'rec-3': {
@@ -52,6 +54,7 @@ export const referenceExamples: Record<string, MaintenanceReference> = {
     version: 'Bản mẫu 1.0',
     keyPoints: ['Ghi thông số theo biểu mẫu bảo trì hiện hành.', 'Ghi rõ kết quả đạt hoặc chưa đạt theo giới hạn thiết bị.', 'Lưu nhận xét cùng hồ sơ công việc.'],
     recommendationTitle: 'Xác nhận thông số sau xử lý',
+    recommendationOrigin: 'LLM',
     isSample: true,
   },
 };

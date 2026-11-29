@@ -78,6 +78,7 @@ services:
     environment:
       <<: *backend-env
       SPRING_PROFILES_ACTIVE: api
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}   # Swagger UI: /api/docs/swagger-ui.html
     depends_on:
       migrate: { condition: service_completed_successfully }
       ml: { condition: service_healthy }
@@ -102,6 +103,67 @@ services:
       COPILOT_ENABLED: ${COPILOT_ENABLED:-true}
     depends_on:
       migrate: { condition: service_completed_successfully }
+      # Chỉ chờ khi profile "llm" bật; không bật thì worker chạy như cũ (offline / anthropic / vLLM ngoài).
+      llm-pull: { condition: service_completed_successfully, required: false }
+
+  # ── LLM local (tuỳ chọn): Ollama, API kiểu OpenAI tại http://llm:11434/v1 — chỉ trong mạng nội bộ của stack,
+  #    không publish cổng (Ollama không có xác thực). Cần GPU NVIDIA. Bật bằng COMPOSE_PROFILES=llm trong .env,
+  #    rồi trong .env.worker: LLM_PROVIDER=openai_compat, LOCAL_LLM_BASE_URL=http://llm:11434/v1,
+  #    LOCAL_LLM_MODEL = đúng giá trị OLLAMA_MODEL.
+  llm:
+    image: ollama/ollama:0.40.13
+    profiles: [llm]
+    restart: unless-stopped
+    environment:
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-8192}   # prompt ~2 000 + max_tokens 2 000; mặc định 4096 sẽ cắt im lặng
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}            # -1 = giữ model trên VRAM mãi (nạp nguội ~66 s > LLM_TIMEOUT_S)
+      OLLAMA_NUM_PARALLEL: 1                                 # worker xử lý tuần tự; tiết kiệm VRAM cho KV cache
+      OLLAMA_MAX_LOADED_MODELS: 1                            # 2 model cùng nạp làm VM Docker (8 GB RAM) cạn bộ nhớ => LLM quá hạn
+      WARM_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+      # GPU mới (vd. RTX 50xx) được CUDA biên dịch JIT lúc chạy (~80 MB kernel). Mặc định cache nằm ở ~/.nv trong
+      # container => mất mỗi lần tạo lại container; để trong volume thì chỉ biên dịch một lần.
+      CUDA_CACHE_PATH: /root/.ollama/cuda-cache
+      CUDA_CACHE_MAXSIZE: "1073741824"
+    # Nạp sẵn model lên GPU và sinh thử vài token ngay khi container chạy (kể cả sau khi máy khởi động lại — restart
+    # policy không chạy lại llm-pull). Request đầu tiên sau khi nạp chậm gấp ~4 lần (JIT kernel); nếu để cảnh báo đầu
+    # tiên gánh phần này thì dễ quá hạn và rơi về checklist tĩnh.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        ollama serve & pid=$$!
+        trap 'kill -TERM $$pid; wait $$pid' TERM INT
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        if ollama show "$$WARM_MODEL" >/dev/null 2>&1; then
+          t=$$(date +%s)
+          ollama run "$$WARM_MODEL" 'Trả lời đúng JSON {"ok": true}' --format json --think=false >/dev/null 2>&1 \
+            && echo "warm: đã nạp $$WARM_MODEL lên GPU và chạy thử ($$(( $$(date +%s) - t )) s)"
+        fi
+        wait $$pid
+    volumes:
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 30
+
+  llm-pull:  # tải model một lần (đã có thì chỉ kiểm tra manifest) rồi nạp lên GPU; worker chờ bước này xong
+    image: ollama/ollama:0.40.13
+    profiles: [llm]
+    restart: "no"
+    environment:
+      OLLAMA_HOST: llm:11434
+      MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"$$MODEL\" && ollama run \"$$MODEL\" '' >/dev/null"]
+    depends_on:
+      llm: { condition: service_healthy }
 
   seed:      # lịch sử mock qua hot path thật; bỏ qua nếu DB đã có dữ liệu cảm biến
     <<: *backend
@@ -139,3 +201,4 @@ services:
 
 volumes:
   pgdata:
+  ollama:

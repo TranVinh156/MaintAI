@@ -12,12 +12,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * LLM tự host sau API kiểu OpenAI (vLLM) — LLM_PROVIDER=openai_compat.
- * Cấu hình: LOCAL_LLM_BASE_URL (vd. http://host/v1), LOCAL_LLM_MODEL, VLLM_API_KEY — chỉ nạp ở container worker.
+ * LLM tự host sau API kiểu OpenAI (vLLM, Ollama) — LLM_PROVIDER=openai_compat.
+ * Cấu hình: LOCAL_LLM_BASE_URL (vd. http://host/v1), LOCAL_LLM_MODEL, VLLM_API_KEY, LLM_REASONING_EFFORT — chỉ nạp ở
+ * container worker.
  *
  * <p>Ép đầu ra theo JSON schema của {@link Llm.Brief} bằng {@code response_format: json_schema} (guided decoding
- * của vLLM) và tắt khối suy luận của Qwen3 ({@code enable_thinking: false}). Vẫn bóc {@code <think>} và rào ```json
- * phòng khi server bỏ qua hai tuỳ chọn đó. Nội dung sinh ra luôn đi qua {@link Guard}.
+ * của vLLM / grammar của Ollama) và tắt khối suy luận của Qwen3 ({@code enable_thinking: false}). Ollama bỏ qua
+ * {@code chat_template_kwargs}: với Ollama đặt LLM_REASONING_EFFORT=none, nếu không model "thinking" tiêu hết
+ * max_tokens vào suy luận và trả content rỗng. Vẫn bóc {@code <think>} và rào ```json phòng khi server bỏ qua các tuỳ
+ * chọn đó. Nội dung sinh ra luôn đi qua {@link Guard}.
  */
 public class OpenAiCompatLlm implements Llm {
     static final Map<String, Object> ITEM_SCHEMA = Map.of(
@@ -38,10 +41,11 @@ public class OpenAiCompatLlm implements Llm {
     private final String model;
     private final String apiKey;
     private final Duration timeout;
+    private final String reasoningEffort;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http;
 
-    public OpenAiCompatLlm(String baseUrl, String model, String apiKey, int timeoutSeconds) {
+    public OpenAiCompatLlm(String baseUrl, String model, String apiKey, int timeoutSeconds, String reasoningEffort) {
         if (baseUrl == null || baseUrl.isBlank() || model == null || model.isBlank()) {
             throw new IllegalArgumentException("LLM_PROVIDER=openai_compat cần LOCAL_LLM_BASE_URL và LOCAL_LLM_MODEL");
         }
@@ -49,6 +53,7 @@ public class OpenAiCompatLlm implements Llm {
         this.model = model;
         this.apiKey = apiKey;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.reasoningEffort = reasoningEffort == null || reasoningEffort.isBlank() ? null : reasoningEffort.trim();
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
 
@@ -73,6 +78,9 @@ public class OpenAiCompatLlm implements Llm {
         body.put("response_format", Map.of("type", "json_schema",
                 "json_schema", Map.of("name", "maintenance_brief", "strict", true, "schema", OUTPUT_SCHEMA)));
         body.put("chat_template_kwargs", Map.of("enable_thinking", false));
+        if (reasoningEffort != null) {
+            body.put("reasoning_effort", reasoningEffort); // không gửi mặc định: vLLM có thể từ chối giá trị lạ
+        }
 
         HttpResponse<String> resp;
         try {

@@ -96,7 +96,7 @@ export class MaintaiApi {
 
   async maintenanceBrief(token: string, workOrderId: string) {
     const res = await this.get(`/api/work-orders/${workOrderId}/maintenance-brief`, { headers: this.auth(token) });
-    return res.ok() ? (await res.json()) as { status?: string; error?: string | null; recommendations?: { id: string; title: string; kind: string; referenceId: string }[] } : null;
+    return res.ok() ? (await res.json()) as { status?: string; error?: string | null; recommendations?: { id: string; title: string; kind: string; referenceId: string; origin?: string }[] } : null;
   }
 
   // ---- Given: tạo cảnh báo thật qua hot path ----

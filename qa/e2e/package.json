@@ -9,7 +9,9 @@
     "test:system": "playwright test --project=system",
     "test:acceptance": "playwright test --project=acceptance",
     "report": "playwright show-report",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "demo": "playwright test -c playwright.demo.config.ts --headed",
+    "demo:video": "playwright test -c playwright.demo.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

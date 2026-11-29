@@ -135,6 +135,9 @@ def check_work_order(w) -> list[str]:
     return s.errors
 
 
+BRIEF_ORIGINS = {"LLM", "HANDBOOK", "TEMPLATE", "SYSTEM"}
+
+
 def check_brief(b) -> list[str]:
     s = Shape("MaintenanceBrief", b)
     recs = s.field("recommendations", list) or []
@@ -162,5 +165,13 @@ def check_brief(b) -> list[str]:
             pass
         elif isinstance(r, dict) and r.get("referenceId") not in ref_ids:
             rs.errors.append(f"referenceId={r.get('referenceId')!r} không có trong references (trích dẫn treo)")
+        # origin: FE dựa vào đây để đánh dấu đoạn do AI (LLM) soạn. Khối an toàn luôn là nguyên văn sổ tay;
+        # brief dự phòng không có nội dung LLM.
+        origin = rs.field("origin", str, enum=BRIEF_ORIGINS)
+        if isinstance(r, dict) and origin in BRIEF_ORIGINS:
+            if (r.get("kind") == "SAFETY") != (origin == "HANDBOOK"):
+                rs.errors.append(f"kind={r.get('kind')!r} mà origin={origin!r}: chỉ khối an toàn là nguyên văn sổ tay")
+            elif origin == "LLM" and isinstance(b, dict) and b.get("kind") == "STATIC_FALLBACK":
+                rs.errors.append("brief STATIC_FALLBACK không được có mục do LLM sinh")
         s.errors += rs.errors
     return s.errors
