@@ -94,9 +94,14 @@ export class MaintaiApi {
       ?? (await this.workOrders(token)).find(w => w.alertId === alertId);
   }
 
+  /** KTV bấm "Tiếp nhận" qua API. Trả nguyên response để test kiểm cả trường hợp bị từ chối (403, 409). */
+  async acknowledge(token: string, workOrderId: string) {
+    return this.post(`/api/work-orders/${workOrderId}/acknowledge`, { headers: this.auth(token) });
+  }
+
   async maintenanceBrief(token: string, workOrderId: string) {
     const res = await this.get(`/api/work-orders/${workOrderId}/maintenance-brief`, { headers: this.auth(token) });
-    return res.ok() ? (await res.json()) as { status?: string; error?: string | null; recommendations?: { id: string; title: string; kind: string; referenceId: string }[] } : null;
+    return res.ok() ? (await res.json()) as { status?: string; error?: string | null; recommendations?: { id: string; title: string; kind: string; referenceId: string; origin?: string }[] } : null;
   }
 
   // ---- Given: tạo cảnh báo thật qua hot path ----

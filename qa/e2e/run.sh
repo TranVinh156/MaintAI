@@ -23,6 +23,9 @@ if [[ -z "${E2E_REUSE:-}" ]]; then
   export APP_ENV=dev OTP_DEV_CODE="${QA_OTP_CODE:-123456}" SEED_DEMO=true
   # Kill switch về mặc định (docs/ops/runbook.md), bất kể .env của máy dev đang tắt gì: E2E kiểm luồng chuẩn.
   export INFERENCE_MODE=http INGEST_PAUSED=false COPILOT_ENABLED=true ALERT_AUTO_ESCALATE=false
+  # .env của máy dev có thể bật COMPOSE_PROFILES=llm (Ollama trên GPU): E2E dùng LLM offline (docker-compose.e2e.yml),
+  # không được dựng thêm một Ollama và tải lại model vào volume riêng của stack E2E.
+  export COMPOSE_PROFILES=""
   export QA_API_BASE_URL="http://localhost:$HTTP_PORT"
   ENV_FILE="$ROOT/.env"; [[ -f "$ENV_FILE" ]] || ENV_FILE="$ROOT/.env.example"
   compose=(docker compose -p "$PROJECT" --project-directory "$ROOT" --env-file "$ENV_FILE"

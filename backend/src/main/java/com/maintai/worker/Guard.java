@@ -37,16 +37,23 @@ public final class Guard {
     static final String[] DEFAULT_UNCERTAINTY = {"Nguyên nhân chưa được xác nhận",
             "Hệ thống chỉ ước lượng nguy cơ từ dữ liệu cảm biến; kết luận cuối cùng dựa trên kiểm tra thực tế."};
 
+    /** Ai viết nội dung mục (brief_items.origin, V009) — giao diện dựa vào đây để đánh dấu đoạn do LLM sinh. */
+    public static final String LLM = "LLM";
+    public static final String TEMPLATE = "TEMPLATE";
+    public static final String SYSTEM = "SYSTEM";
+
     public static final class Item {
         final String kind; // STEP | UNCERTAINTY
+        final String origin; // LLM | TEMPLATE | SYSTEM
         final String title;
         final String body;
         final List<Long> chunkIds;
         String verdict = "ACCEPTED";
         String reason;
 
-        Item(String kind, String title, String body, List<Long> chunkIds) {
+        Item(String kind, String origin, String title, String body, List<Long> chunkIds) {
             this.kind = kind;
+            this.origin = origin;
             this.title = title;
             this.body = body;
             this.chunkIds = chunkIds;
@@ -62,6 +69,10 @@ public final class Guard {
 
         public String kind() {
             return kind;
+        }
+
+        public String origin() {
+            return origin;
         }
 
         public String title() {
@@ -81,6 +92,14 @@ public final class Guard {
     }
 
     private Guard() {}
+
+    /**
+     * "[C1]" / " c1 " -> "C1". Prompt viết nhãn dạng "[C1]" nên model (đã gặp với qwen3.5 qua Ollama) hay chép cả ngoặc
+     * vào citations; không chuẩn hoá thì mọi bước bị loại vì "không có trích dẫn hợp lệ". Nhãn vẫn phải nằm trong top-k.
+     */
+    static String label(String raw) {
+        return raw == null ? "" : raw.replaceAll("[\\[\\]\\s]", "").toUpperCase(java.util.Locale.ROOT);
+    }
 
     static Set<String> numbers(String text) {
         Set<String> out = new HashSet<>();
@@ -112,7 +131,7 @@ public final class Guard {
             brief.uncertainties().stream().limit(3).forEach(u -> unc.add(review("UNCERTAINTY", u, byLabel)));
         }
         if (unc.stream().noneMatch(u -> "ACCEPTED".equals(u.verdict))) {
-            unc.add(new Item("UNCERTAINTY", DEFAULT_UNCERTAINTY[0], DEFAULT_UNCERTAINTY[1], List.of()));
+            unc.add(new Item("UNCERTAINTY", SYSTEM, DEFAULT_UNCERTAINTY[0], DEFAULT_UNCERTAINTY[1], List.of()));
         }
         items.addAll(unc);
 
@@ -131,9 +150,10 @@ public final class Guard {
     private static Item review(String kind, Llm.Item raw, Map<String, Retrieval.Hit> byLabel) {
         String title = clean(raw == null ? null : raw.title());
         String body = clean(raw == null ? null : raw.body());
-        List<String> labels = raw == null || raw.citations() == null ? List.of() : raw.citations();
+        List<String> labels = raw == null || raw.citations() == null ? List.of()
+                : raw.citations().stream().map(Guard::label).toList();
         List<Retrieval.Hit> valid = labels.stream().filter(byLabel::containsKey).map(byLabel::get).distinct().toList();
-        Item item = new Item(kind, title.isEmpty() ? "(không tiêu đề)" : title, body,
+        Item item = new Item(kind, LLM, title.isEmpty() ? "(không tiêu đề)" : title, body,
                 new ArrayList<>(new LinkedHashSet<>(valid.stream().map(h -> h.chunk().id()).toList())));
         String text = title + " " + body;
         if (title.isEmpty() || body.isEmpty()) {
@@ -191,9 +211,9 @@ public final class Guard {
                 VALUES (?, 'STATIC_FALLBACK', ?, ?, ?) RETURNING id""", Long.class, cacheKey, kbVersion, Llm.PROMPT_VERSION, summary);
         List<Item> items = new ArrayList<>();
         for (String label : checklist) {
-            items.add(new Item("STEP", label.replaceAll("\\.$", ""), label, List.of()));
+            items.add(new Item("STEP", TEMPLATE, label.replaceAll("\\.$", ""), label, List.of()));
         }
-        items.add(new Item("UNCERTAINTY", "Hướng dẫn chi tiết chưa sẵn sàng", reason, List.of()));
+        items.add(new Item("UNCERTAINTY", SYSTEM, "Hướng dẫn chi tiết chưa sẵn sàng", reason, List.of()));
         saveItems(jdbc, contentId, items);
         saveSafety(jdbc, contentId, kbVersion, safety);
         return contentId;
@@ -203,9 +223,10 @@ public final class Guard {
         int ordinal = 1;
         for (Item it : items) {
             Long itemId = jdbc.queryForObject("""
-                    INSERT INTO brief_items (content_id, ordinal, kind, title, body, guardrail_verdict, guardrail_reason)
-                    VALUES (?,?,?,?,?,?,?) RETURNING id""", Long.class,
-                    contentId, ordinal++, it.kind, it.title, it.body.isEmpty() ? it.title : it.body, it.verdict, it.reason);
+                    INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict, guardrail_reason)
+                    VALUES (?,?,?,?,?,?,?,?) RETURNING id""", Long.class,
+                    contentId, ordinal++, it.kind, it.origin, it.title, it.body.isEmpty() ? it.title : it.body, it.verdict,
+                    it.reason);
             if ("ACCEPTED".equals(it.verdict)) {
                 for (Long chunkId : it.chunkIds) {
                     jdbc.update("INSERT INTO brief_item_citations (brief_item_id, content_id, chunk_id) VALUES (?,?,?)",

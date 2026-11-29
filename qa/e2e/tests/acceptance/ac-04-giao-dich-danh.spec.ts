@@ -3,7 +3,8 @@ import { expect, given, test, then, when } from '../../support/fixtures';
 import { loginSupervisor, loginTechnician, openAlert, openTask, taskCard, toast } from '../../support/ui';
 
 /**
- * AC-04 · Giao đích danh (D1): chỉ người được chỉ định tiếp nhận được; KTV khác cùng khu thấy việc nhưng bị khoá.
+ * AC-04 · Giao đích danh (D1): chỉ người được chỉ định tiếp nhận được. KTV khác cùng khu không thấy việc trong danh
+ * sách (giao diện chỉ hiện việc của mình và việc chưa giao ai trong khu), và server từ chối (403) nếu gọi thẳng API.
  * Chạy ở Khu B để không tranh số điện thoại OTP với AC-01/AC-02 (Khu A).
  */
 test.use({ alertArea: 'Khu B' });
@@ -38,18 +39,23 @@ test('AC-04 trưởng ca giao đích danh: người khác cùng khu không tiế
   });
 
   const other = await actor('ktv-cung-khu');
-  await then(`${colleague.name} (cùng khu) thấy việc nhưng nút tiếp nhận bị khoá`, async () => {
+  await then(`${colleague.name} (cùng khu) không thấy việc và không tiếp nhận được`, async () => {
+    // Lấy token từ chính lượt đăng nhập trên giao diện: xin OTP lần hai cho cùng số sẽ phải chờ cooldown 30 s.
+    const verify = other.waitForResponse(r => new URL(r.url()).pathname === '/api/auth/technician/verify' && r.ok());
+    const list = other.waitForResponse(r => new URL(r.url()).pathname === '/api/work-orders' && r.request().method() === 'GET');
     await loginTechnician(other, colleague);
-    await expect(taskCard(other, workOrderId)).toContainText(`Giao cho ${named.name}`);
-    await openTask(other, workOrderId);
-    await expect(other.getByRole('button', { name: `Đã giao cho ${named.name}` })).toBeDisabled();
+    const token = ((await (await verify).json()) as { accessToken: string }).accessToken;
+    await list;
+    await expect(other.getByRole('heading', { name: 'Danh sách việc' })).toBeVisible();
+    await expect(taskCard(other, workOrderId)).toHaveCount(0);
+    const res = await api.acknowledge(token, workOrderId);
+    expect(res.status(), await res.text()).toBe(403);
   });
 
   const mine = await actor('ktv-duoc-giao');
   await when(`${named.name} mở việc`, async () => {
     await loginTechnician(mine, named);
     await expect(taskCard(mine, workOrderId)).toContainText('Giao cho bạn');
-    await mine.getByRole('tab', { name: /Của tôi/ }).click();
     await openTask(mine, workOrderId);
     await mine.getByRole('button', { name: 'Tiếp nhận', exact: true }).click();
   });

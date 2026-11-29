@@ -282,10 +282,24 @@ SELECT test_util.expect_error(format($q$
   VALUES (%s, 'kb-demo-1', 3, %s, %s, 0.5)$q$, :c1, :doc_cnc2, :ch_draft),
   '23503', 'truy xuất chỉ được lấy đoạn thuộc đúng phiên bản KB');
 
-INSERT INTO brief_items (content_id, ordinal, kind, title, body, guardrail_verdict)
-VALUES (:c1, 1, 'STEP', 'Kiểm tra độ mòn dụng cụ cắt', 'Đối chiếu mép cắt...', 'ACCEPTED') RETURNING id AS i1 \gset
-INSERT INTO brief_items (content_id, ordinal, kind, title, body, guardrail_verdict, guardrail_reason)
-VALUES (:c1, 2, 'STEP', 'So sánh mô-men hiện tại (68.2 Nm)', '...', 'REJECTED', 'con số không có trong đoạn trích');
+INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict)
+VALUES (:c1, 1, 'STEP', 'LLM', 'Kiểm tra độ mòn dụng cụ cắt', 'Đối chiếu mép cắt...', 'ACCEPTED') RETURNING id AS i1 \gset
+INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict, guardrail_reason)
+VALUES (:c1, 2, 'STEP', 'LLM', 'So sánh mô-men hiện tại (68.2 Nm)', '...', 'REJECTED', 'con số không có trong đoạn trích');
+INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict)
+VALUES (:c1, 3, 'UNCERTAINTY', 'SYSTEM', 'Nguyên nhân chưa được xác nhận', '...', 'ACCEPTED');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO brief_items (content_id, ordinal, kind, title, body, guardrail_verdict)
+  VALUES (%s, 9, 'STEP', 'Không rõ nguồn', '...', 'ACCEPTED')$q$, :c1),
+  '23502', 'V009: mục brief phải ghi rõ nguồn gốc (không mặc định là LLM)');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict)
+  VALUES (%s, 9, 'STEP', 'SYSTEM', 'Câu hệ thống', '...', 'ACCEPTED')$q$, :c1),
+  '23514', 'V009: câu hệ thống chỉ là "điều chưa chắc chắn"');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict, guardrail_reason)
+  VALUES (%s, 9, 'STEP', 'TEMPLATE', 'Checklist', '...', 'REJECTED', 'x')$q$, :c1),
+  '23514', 'V009: Guard chỉ loại nội dung do LLM sinh');
 INSERT INTO brief_item_citations (brief_item_id, content_id, chunk_id) VALUES (:i1, :c1, :ch_tool);
 SELECT test_util.expect_error(format($q$
   INSERT INTO brief_item_citations (brief_item_id, content_id, chunk_id) VALUES (%s, %s, %s)$q$, :i1, :c1, :ch_post),
@@ -311,8 +325,8 @@ SELECT test_util.expect_error($q$INSERT INTO outbox_events (event_type, aggregat
 
 INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version)
 VALUES ('static:FAILURE_RISK|kb-demo-1', 'STATIC_FALLBACK', 'kb-demo-1', 'p3') RETURNING id AS c2 \gset
-INSERT INTO brief_items (content_id, ordinal, kind, title, body, guardrail_verdict)
-VALUES (:c2, 1, 'STEP', 'Checklist tĩnh', '...', 'ACCEPTED') RETURNING id AS i_other \gset
+INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict)
+VALUES (:c2, 1, 'STEP', 'TEMPLATE', 'Checklist tĩnh', '...', 'ACCEPTED') RETURNING id AS i_other \gset
 
 RESET ROLE;
 
@@ -330,8 +344,10 @@ SELECT test_util.expect_error(format($q$
   INSERT INTO brief_feedback (brief_id, content_id, brief_item_id, user_id, decision, note)
   VALUES (%s, %s, %s, %s, NULL, '  ')$q$, :b1, :c1, :i1, :u_lead),
   '23514', 'phản hồi rỗng (không quyết định, không ghi chú) bị chặn');
-SELECT test_util.ok((SELECT count(*) = 1 FROM v_brief_display_items WHERE brief_id = :b1),
+SELECT test_util.ok((SELECT count(*) = 2 FROM v_brief_display_items WHERE brief_id = :b1),
                     'chỉ mục ACCEPTED được hiển thị');
+SELECT test_util.ok((SELECT array_agg(origin ORDER BY ordinal) = '{LLM,SYSTEM}' FROM v_brief_display_items WHERE brief_id = :b1),
+                    'V009: view hiển thị nguồn gốc từng mục để đánh dấu đoạn do LLM sinh');
 RESET ROLE;
 
 -- ===========================================================================

@@ -1,6 +1,7 @@
 import { BookOpen, Check, CheckCircle2 } from 'lucide-react';
 import { useWorkspace } from '@/app/workspace';
 import { Eyebrow } from '@/components/common/Eyebrow';
+import { OriginBadge } from '@/components/common/OriginBadge';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,8 @@ function BriefState({ title, body, loading, role }: { title: string; body?: stri
 
 export function MaintenanceBrief() {
   const { maintenanceBrief, briefLoading, briefError, feedback, setFeedback, feedbackSubmitted: submitted, savingFeedback, submitRecommendationFeedback, setReferenceDocument } = useWorkspace();
-  const { recommendations, references } = maintenanceBrief;
+  const { recommendations, references, llmModel } = maintenanceBrief;
+  const hasAiContent = recommendations.some(item => item.origin === 'LLM');
 
   if (briefLoading) return <BriefState role="status" title="Đang tải khuyến nghị" loading />;
   if (briefError) return <BriefState role="alert" title="Chưa tải được hướng dẫn" body={briefError} />;
@@ -45,6 +47,12 @@ export function MaintenanceBrief() {
           <Eyebrow>{EYEBROW}</Eyebrow>
           <h2 className="mt-1 mb-1.5 text-[22px] font-semibold tracking-[-.45px]">Khuyến nghị bảo trì</h2>
           <p className="text-sm leading-normal text-muted-foreground">Tham khảo nội dung và ghi nhận mức độ phù hợp sau khi kiểm tra.</p>
+          {hasAiContent && (
+            <p className="mt-1 text-[13px] leading-normal text-muted-foreground">
+              Mục gắn nhãn <strong className="font-semibold text-foreground/80">AI soạn</strong> do mô hình ngôn ngữ viết dựa trên sổ tay và có thể sai.
+              Mở mục sổ tay để đối chiếu nguyên văn trước khi thực hiện.
+            </p>
+          )}
         </div>
         <Badge variant="outline">{recommendations.length} khuyến nghị</Badge>
       </header>
@@ -62,10 +70,11 @@ export function MaintenanceBrief() {
           const decision = feedback[item.id];
           const noteKey = `${item.id}-note`;
           return (
-            <Card key={item.id} variant="inset" data-submitted={submitted || undefined} className="gap-3 px-4 py-4 sm:px-5 data-submitted:bg-card">
+            <Card key={item.id} variant="inset" data-submitted={submitted || undefined} data-origin={item.origin} className="gap-3 px-4 py-4 sm:px-5 data-submitted:bg-card">
               <header className="flex flex-wrap items-center gap-3">
                 <span className="grid size-8.5 flex-none place-items-center rounded-sm border bg-info-soft text-xs font-semibold text-info">{String(index + 1).padStart(2, '0')}</span>
                 <h3 className="text-base leading-snug font-semibold tracking-[-.15px]">{item.title}</h3>
+                {item.origin && <OriginBadge origin={item.origin} model={llmModel} />}
                 {reference && (
                   <Button variant="secondary" size="xs" className="rounded-sm" onClick={() => openSource(reference.id)} aria-label={`Mở sổ tay, mục ${sectionNumber(reference)}`}>
                     <BookOpen />Mục {sectionNumber(reference)}
