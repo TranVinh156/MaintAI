@@ -5,6 +5,8 @@
 #   bash backend/scripts/test.sh it         # Bậc 1+2+3: thêm integration với PostgreSQL thật (mvn verify)
 #   bash backend/scripts/test.sh component  # chỉ component test (@Tag("component"))
 #   bash backend/scripts/test.sh -- -Dtest=HotPathDecisionTest   # tham số Maven tuỳ ý sau "--"
+#   bash backend/scripts/test.sh llm        # đánh giá LLM THẬT (LlmEvalTest) — cần stack chạy với COMPOSE_PROFILES=llm;
+#                                           # LLM_EVAL_BASE_URL / LLM_EVAL_NETWORK để trỏ tới server khác (vd. vLLM)
 #
 # Báo cáo được chép ra backend/test-reports/ (surefire, failsafe, coverage JaCoCo).
 #
@@ -26,11 +28,21 @@ case "$mode" in
   component) goals=(test -Dgroups=component) ;;
   it|all)    goals=(verify) ;;
   --)        goals=(test) ;;
-  *) echo "Không rõ chế độ '$mode' (unit | component | it)"; exit 2 ;;
+  llm)       goals=(test -Dtest=LlmEvalTest -Dsurefire.failIfNoSpecifiedTests=false) ;;
+  *) echo "Không rõ chế độ '$mode' (unit | component | it | llm)"; exit 2 ;;
 esac
 
+# Chế độ llm: container Maven vào mạng của stack để gọi service "llm" (Ollama không publish cổng ra host).
+extra=()
+if [[ "$mode" == "llm" ]]; then
+  extra=(--network "${LLM_EVAL_NETWORK:-maintai_default}" -e "LLM_EVAL_BASE_URL=${LLM_EVAL_BASE_URL:-http://llm:11434/v1}")
+  for v in LLM_EVAL_MODEL LLM_EVAL_REASONING_EFFORT LLM_EVAL_TIMEOUT_S LLM_EVAL_RUNS LLM_EVAL_MIN_ACCEPT LLM_EVAL_MAX_MEDIAN_S; do
+    [[ -n "${!v:-}" ]] && extra+=(-e "$v=${!v}")
+  done
+fi
+
 status=0
-docker run --rm \
+docker run --rm "${extra[@]}" \
   -v "$HOST_ROOT:/repo" \
   -v maintai-m2:/root/.m2 \
   -v maintai-backend-target:/repo/backend/target \

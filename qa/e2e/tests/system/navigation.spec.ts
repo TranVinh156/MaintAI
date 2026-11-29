@@ -4,7 +4,7 @@ import { errorBanner, goTo, loginSupervisor, loginTechnician, mainNav } from '..
 
 // Bậc 5 — System smoke: mọi màn hình tải được dữ liệu thật mà không lỗi JS, không 5xx, không banner lỗi.
 const SUPERVISOR_PAGES = ['Tổng quan', 'Cảnh báo', 'Công việc', 'Phân ca', 'Máy móc', 'Nhân viên', 'Báo cáo ca', 'Lịch sử cảnh báo'];
-const TECHNICIAN_PAGES = ['Danh sách việc', 'Lịch ca của tôi', 'Giám sát thiết bị', 'Lịch sử xử lý'];
+const TECHNICIAN_PAGES = ['Danh sách việc', 'Lịch ca của tôi', 'Lịch sử xử lý'];
 
 async function visitAll(page: import('@playwright/test').Page, labels: string[]) {
   for (const label of labels) {

@@ -14,6 +14,7 @@ db/
 ├── migrations/V006__staff_skills_shifts.sql   kỹ năng + chứng chỉ (chặn cứng), ghi users qua fn_user_save, ca trực, fn_on_duty
 ├── migrations/V007__absences_labor.sql        nghỉ phép, giờ công
 ├── migrations/V008__machine_codes_layout.sql  mã máy <loại><khu><4 số> (CNCA0001), vị trí dãy/ô trên mặt bằng xưởng
+├── migrations/V009__brief_item_origin.sql     brief_items.origin (LLM | TEMPLATE | SYSTEM): đánh dấu đoạn do LLM sinh
 ├── seed/reference_data.sql                dữ liệu tra cứu bắt buộc (idempotent)
 ├── seed/demo_data.sql                     4 khu, 47 máy như FE; model/policy thật từ ml/models
 ├── seed/mock_data.sql                     CHỈ DEV: mật khẩu demo, đủ 20 người dùng, API key simulator, KB cho 4 loại
@@ -239,6 +240,7 @@ Trạng thái cảnh báo khớp 1–1:
 | `Machine` | `v_machine_overview` |
 | `Alert` (gồm `causeFactors`, `assignedArea`) | `v_alert_queue` |
 | `MaintenanceBriefPayload` | `v_brief_display_items` (chỉ mục `ACCEPTED`) + `v_kb_chunk_refs` + `kb_chunk_key_points` |
+| `MaintenanceRecommendation.origin` | `v_brief_display_items.origin` (`LLM` = do mô hình sinh · `TEMPLATE` · `SYSTEM`); khối an toàn = `HANDBOOK` (nguyên văn) |
 | `recommendation-feedback` `{recommendationId, decision, note}` | `brief_feedback` (decision NULL + có note là hợp lệ) |
 | `assignArea(alertId, area, title, checklistIds, ...)` | `work_orders` + `work_order_items` (chép nhãn từ `checklist_template_items`) + `fn_alert_transition(→ ACKNOWLEDGED)` |
 | OTP của KTV | `otp_challenges` (lưu hash mã, hạn dùng, số lần thử) |

@@ -69,6 +69,7 @@ public abstract class IntegrationTestBase {
         r.add("maintai.ml-timeout-ms", () -> "3000"); // IT không kiểm đường timeout; 800 ms dễ hụt trên runner CI chậm
         r.add("maintai.watchdog-enabled", () -> "false");
         r.add("PM_INITIAL_DELAY_MS", () -> "86400000");
+        r.add("API_DOCS_ENABLED", () -> "true"); // OpenApiIT; bật chung để mọi *IT dùng một context
     }
 
     @BeforeEach

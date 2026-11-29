@@ -80,7 +80,7 @@ public class OutboxWorker {
             case "offline" -> new OfflineLlm();
             case "anthropic" -> new AnthropicLlm(llmCfg.model(), llmCfg.timeoutSeconds());
             case "openai_compat" -> new OpenAiCompatLlm(llmCfg.baseUrl(), llmCfg.localModel(), llmCfg.apiKey(),
-                    llmCfg.timeoutSeconds());
+                    llmCfg.timeoutSeconds(), llmCfg.reasoningEffort());
             default -> throw new IllegalArgumentException("LLM_PROVIDER không hỗ trợ: " + llmCfg.provider());
         };
         this.workerId = InetAddress.getLocalHost().getHostName() + "-" + ProcessHandle.current().pid();
