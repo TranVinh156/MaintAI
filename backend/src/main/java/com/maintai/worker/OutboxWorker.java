@@ -13,6 +13,7 @@ import java.sql.Statement;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -277,21 +278,31 @@ public class OutboxWorker {
         List<Long> cached = jdbc.queryForList("SELECT id FROM brief_contents WHERE cache_key = ?", Long.class, cacheKey);
         Long contentId = cached.isEmpty() ? null : cached.get(0);
         String status = contentId != null ? "READY" : null;
+        // Khi dùng checklist chuẩn: fallbackReason là chi tiết kỹ thuật (chỉ ghi log), notice là lý do viết cho KTV
+        // (briefs.fallback_reason, V010) — không chứa thông điệp lỗi nội bộ của LLM.
+        String fallbackStatus = "FALLBACK";
         String fallbackReason = null;
+        String notice = null;
 
         if (contentId == null && !cfg.copilotEnabled()) {
             fallbackReason = "Copilot đang tắt (COPILOT_ENABLED=false); hiển thị checklist chuẩn.";
+            notice = "Trợ lý AI đang tắt.";
         } else if (contentId == null && evidence < threshold) {
-            fallbackReason = String.format("Sổ tay chưa có đoạn đủ liên quan (độ phủ %.2f < %.2f); hiển thị checklist chuẩn.",
-                    evidence, threshold);
+            // Yêu cầu 2.3: không đủ bằng chứng thì thông báo và chuyển sang kiểm tra thủ công (checklist chuẩn).
+            fallbackStatus = "INSUFFICIENT_EVIDENCE";
+            fallbackReason = String.format(Locale.ROOT,
+                    "Sổ tay chưa có đoạn đủ liên quan (độ phủ %.2f < %.2f); hiển thị checklist chuẩn.", evidence, threshold);
+            notice = String.format(Locale.ROOT, "Đoạn sổ tay liên quan nhất chỉ đạt độ phủ %.2f, dưới ngưỡng %.2f của KB %s.",
+                    evidence, threshold, kbVersion);
         } else if (contentId == null) {
             long t0 = System.nanoTime();
             Future<Llm.Output> future = llmPool.submit(() -> llm.generate(ctx, hits));
             try {
                 Llm.Output out = future.get(llmCfg.timeoutSeconds(), TimeUnit.SECONDS);
-                Guard.Verdict verdict = Guard.check(out.brief(), hits);
+                Guard.Verdict verdict = Guard.check(out.brief(), hits, ctx);
                 if (verdict.acceptedSteps() == 0) {
                     fallbackReason = "Guard loại toàn bộ bước do LLM sinh; hiển thị checklist chuẩn.";
+                    notice = "Mọi bước do AI soạn đều không qua được bước kiểm tra nội dung.";
                 } else {
                     int ms = (int) ((System.nanoTime() - t0) / 1_000_000);
                     contentId = tx.execute(s -> Guard.saveGenerated(jdbc, cacheKey, kbVersion, out, verdict, hits, safety, ms));
@@ -300,8 +311,10 @@ public class OutboxWorker {
             } catch (TimeoutException e) {
                 future.cancel(true);
                 fallbackReason = "LLM quá hạn " + llmCfg.timeoutSeconds() + " s; hiển thị checklist chuẩn.";
+                notice = "Trợ lý AI không phản hồi trong " + llmCfg.timeoutSeconds() + " s.";
             } catch (java.util.concurrent.ExecutionException e) {
                 fallbackReason = "LLM lỗi (" + e.getCause().getMessage() + "); hiển thị checklist chuẩn.";
+                notice = "Trợ lý AI gặp lỗi khi soạn hướng dẫn.";
             } catch (DuplicateKeyException e) { // worker khác vừa sinh cùng cache_key
                 contentId = jdbc.queryForObject("SELECT id FROM brief_contents WHERE cache_key = ?", Long.class, cacheKey);
                 status = "READY";
@@ -310,9 +323,12 @@ public class OutboxWorker {
 
         final Long generated = contentId;
         final String generatedStatus = status;
+        final String fallbackAs = fallbackStatus;
+        final String fallbackNotice = notice;
         String finalStatus = tx.execute(s -> {
             Long cid = generated;
             String st = generatedStatus;
+            String reason = null;
             if (cid == null) {
                 String name = ctx.failureTypeName() == null ? "chưa xác định" : ctx.failureTypeName().toLowerCase();
                 List<String> checklist = jdbc.queryForList("""
@@ -325,10 +341,12 @@ public class OutboxWorker {
                         "static:" + (ctx.failureType() == null ? "NONE" : ctx.failureType()) + "|" + kbVersion + "|" + Llm.PROMPT_VERSION,
                         kbVersion, "Checklist chuẩn cho nguy cơ " + name + ".", checklist,
                         "Hướng dẫn từ sổ tay chưa được tạo cho cảnh báo này; làm theo checklist chuẩn và quy định an toàn.", safety);
-                st = "FALLBACK";
+                st = fallbackAs;
+                reason = fallbackNotice;
             }
-            jdbc.update("UPDATE briefs SET status = ?, content_id = ?, completed_at = now(), error_message = NULL WHERE id = ?",
-                    st, cid, ctx.briefId());
+            jdbc.update("""
+                    UPDATE briefs SET status = ?, content_id = ?, completed_at = now(), error_message = NULL, fallback_reason = ?
+                    WHERE id = ?""", st, cid, reason, ctx.briefId());
             return st;
         });
         return finalStatus + (fallbackReason == null ? "" : " — " + fallbackReason);

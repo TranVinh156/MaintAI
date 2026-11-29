@@ -62,6 +62,29 @@ export const referenceExamples: Record<string, MaintenanceReference> = {
 export const initialMaintenanceBrief: MaintenanceBriefPayload = {
   recommendations: maintenanceRecommendations,
   references: Object.values(referenceExamples),
+  // Khớp cảnh báo mẫu CB-0004 (công việc CV-0021): cùng điểm nguy cơ và yếu tố rủi ro.
+  equipmentStatus: {
+    alertId: 'CB-0004',
+    machineId: 'CNCA0004',
+    machineType: 'L',
+    failureTypeCode: 'TWF',
+    failureTypeName: 'Mòn dụng cụ',
+    source: 'ML',
+    riskScore: 87,
+    modelVersion: 'AI4I-ML v1.0',
+    readingAt: '14:20',
+    dataQuality: 'VALID',
+    readings: [
+      { label: 'Nhiệt độ khí', value: '298,9', unit: 'K', riskFactor: false },
+      { label: 'Nhiệt độ quy trình', value: '309,8', unit: 'K', riskFactor: false },
+      { label: 'Tốc độ quay', value: '1455', unit: 'vòng/phút', riskFactor: true },
+      { label: 'Mô-men xoắn', value: '41,3', unit: 'Nm', riskFactor: true },
+      { label: 'Độ mòn dụng cụ', value: '208', unit: 'phút', riskFactor: true },
+    ],
+    riskFactors: ['Độ mòn dụng cụ: 208 phút', 'Mô-men xoắn: 41,3 Nm', 'Tốc độ quay: 1455 vòng/phút'],
+    ruleHits: ['TWF · Mòn dụng cụ'],
+    hitCount: 1,
+  },
 };
 
 // Số thứ tự toàn xưởng (để giữ kịch bản cũ); mã máy hiển thị đánh số lại theo từng khu: 4 -> CNCA0004, 18 -> CNCB0003.

@@ -136,12 +136,54 @@ def check_work_order(w) -> list[str]:
 
 
 BRIEF_ORIGINS = {"LLM", "HANDBOOK", "TEMPLATE", "SYSTEM"}
+BRIEF_STATUS = {"NONE", "PENDING", "GENERATING", "READY", "INSUFFICIENT_EVIDENCE", "FALLBACK", "ERROR"}
+EQUIPMENT_SOURCE = {"ML", "RULE"}
+
+
+def check_equipment(e) -> list[str]:
+    """Khối "Tình trạng thiết bị" (yêu cầu 2.3): hệ thống dựng từ bản ghi mở cảnh báo, không qua LLM."""
+    s = Shape("MaintenanceBrief.equipmentStatus", e)
+    for k in ("alertId", "machineId", "readingAt"):
+        s.field(k, str)
+    source = s.field("source", str, enum=EQUIPMENT_SOURCE)
+    risk = s.field("riskScore", int, nullable=True)
+    if source == "RULE" and risk is not None:
+        s.errors.append("cảnh báo chấm bằng luật không có riskScore (chỉ mô hình ML mới cho điểm nguy cơ)")
+    for i, r in enumerate(s.field("readings", list) or []):
+        rs = Shape(f"equipmentStatus.readings[{i}]", r)
+        rs.field("label", str)
+        rs.field("value", str)
+        rs.field("riskFactor", bool)
+        s.errors += rs.errors
+    for k in ("riskFactors", "ruleHits"):
+        v = s.field(k, list)
+        if isinstance(v, list) and not all(isinstance(x, str) for x in v):
+            s.errors.append(f"equipmentStatus.{k} phải là string[]")
+    return s.errors
 
 
 def check_brief(b) -> list[str]:
     s = Shape("MaintenanceBrief", b)
     recs = s.field("recommendations", list) or []
     refs = s.field("references", list) or []
+    # Yêu cầu 2.3: không đủ bằng chứng thì phải thông báo (fallbackReason) VÀ chuyển sang checklist chuẩn.
+    status = s.field("status", str, enum=BRIEF_STATUS)
+    reason = s.field("fallbackReason", str, required=False, nullable=True)
+    if status == "INSUFFICIENT_EVIDENCE" and not (isinstance(reason, str) and reason.strip()):
+        s.errors.append("brief INSUFFICIENT_EVIDENCE phải có fallbackReason (thông báo vì sao thiếu bằng chứng)")
+    if status in ("INSUFFICIENT_EVIDENCE", "FALLBACK") and isinstance(b, dict) and b.get("kind") != "STATIC_FALLBACK":
+        s.errors.append(f"brief {status} phải mang checklist chuẩn (kind=STATIC_FALLBACK), nhận {b.get('kind')!r}")
+    s.field("canRegenerate", bool, required=False)
+    regen = s.field("regeneration", dict, required=False, nullable=True)
+    if isinstance(regen, dict):
+        rs = Shape("MaintenanceBrief.regeneration", regen)
+        rs.field("status", str, enum={"PENDING", "GENERATING", "ERROR"})
+        s.errors += rs.errors
+        if regen.get("status") in ("PENDING", "GENERATING") and isinstance(b, dict) and b.get("canRegenerate"):
+            s.errors.append("đang soạn lại mà canRegenerate=true (cho phép gửi chồng yêu cầu)")
+    equipment = s.field("equipmentStatus", dict, required=False, nullable=True)
+    if isinstance(equipment, dict):
+        s.errors += check_equipment(equipment)
     ref_ids = set()
     for i, r in enumerate(refs):
         rs = Shape(f"references[{i}]", r)

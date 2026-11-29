@@ -30,7 +30,9 @@ public class OfflineLlm implements Llm {
         }
         String name = ctx.failureTypeName() == null ? "chưa xác định" : ctx.failureTypeName().toLowerCase(Locale.ROOT);
         Brief brief = new Brief(
-                "Gợi ý kiểm tra cho nguy cơ " + name + " trên " + ctx.machineCode() + ", dựa trên các đoạn sổ tay liên quan nhất.",
+                // Không nhắc mã máy: nội dung được cache dùng chung cho mọi máy cùng chữ ký (Llm.PROMPT_VERSION).
+                "Gợi ý kiểm tra cho nguy cơ " + name + " trên máy loại " + ctx.machineType()
+                        + ", dựa trên các đoạn sổ tay liên quan nhất.",
                 steps,
                 List.of(new Item("Nguyên nhân chưa được xác nhận",
                         "Mô hình chỉ ước lượng nguy cơ từ dữ liệu cảm biến; cần quan sát thực tế tại máy trước khi kết luận nguyên nhân.",

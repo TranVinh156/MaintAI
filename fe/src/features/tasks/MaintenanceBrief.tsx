@@ -10,7 +10,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { MaintenanceReference } from '@/domain';
+import { briefEmptyState, OPEN_WORK_ORDER } from '@/lib/status';
 import { referenceExamples } from '@/mocks/demo-data';
+import { BriefNotice } from './BriefNotice';
+import { EquipmentStatusCard } from './EquipmentStatusCard';
+import { RegenerateBrief } from './RegenerateBrief';
 
 const EYEBROW = 'Hướng dẫn theo thiết bị';
 const sectionNumber = (reference: MaintenanceReference) => reference.section.match(/\d+(?:\.\d+)?/)?.[0] ?? reference.section;
@@ -27,13 +31,32 @@ function BriefState({ title, body, loading, role }: { title: string; body?: stri
 }
 
 export function MaintenanceBrief() {
-  const { maintenanceBrief, briefLoading, briefError, feedback, setFeedback, feedbackSubmitted: submitted, savingFeedback, submitRecommendationFeedback, setReferenceDocument } = useWorkspace();
-  const { recommendations, references, llmModel } = maintenanceBrief;
+  const {
+    maintenanceBrief, briefLoading, briefError, feedback, setFeedback, feedbackSubmitted: submitted, savingFeedback,
+    submitRecommendationFeedback, setReferenceDocument, currentOrder, regenerateBrief, regeneratingBrief,
+  } = useWorkspace();
+  const { recommendations, references, llmModel, status, kind, summary, fallbackReason, equipmentStatus, canRegenerate, regeneration } = maintenanceBrief;
   const hasAiContent = recommendations.some(item => item.origin === 'LLM');
+  // Số đo không phụ thuộc LLM: hiện cả khi hướng dẫn còn đang soạn hoặc soạn lỗi.
+  const equipment = equipmentStatus ? <EquipmentStatusCard status={equipmentStatus} /> : null;
+  // Công việc đã đóng thì không tạo lại (server cũng chặn).
+  const regenerate = currentOrder && OPEN_WORK_ORDER.includes(currentOrder.status) ? (
+    <RegenerateBrief canRegenerate={canRegenerate} regeneration={regeneration} busy={regeneratingBrief} onRegenerate={regenerateBrief} />
+  ) : null;
 
   if (briefLoading) return <BriefState role="status" title="Đang tải khuyến nghị" loading />;
   if (briefError) return <BriefState role="alert" title="Chưa tải được hướng dẫn" body={briefError} />;
-  if (recommendations.length === 0) return <BriefState title="Chưa có khuyến nghị" />;
+  if (recommendations.length === 0) {
+    const empty = status ? briefEmptyState[status] : undefined;
+    const inFlight = status === 'PENDING' || status === 'GENERATING';
+    return (
+      <div className="grid gap-4.5">
+        <BriefState role={inFlight ? 'status' : undefined} title={empty?.title ?? 'Chưa có khuyến nghị'} body={empty?.body} loading={inFlight} />
+        {regenerate}
+        {equipment}
+      </div>
+    );
+  }
 
   const openSource = (referenceId: string) => {
     const reference = references.find(item => item.id === referenceId) ?? Object.values(referenceExamples).find(item => item.id === referenceId);
@@ -56,6 +79,16 @@ export function MaintenanceBrief() {
         </div>
         <Badge variant="outline">{recommendations.length} khuyến nghị</Badge>
       </header>
+
+      <BriefNotice status={status} reason={fallbackReason} />
+      {regenerate}
+      {equipment}
+      {kind === 'GENERATED' && summary && (
+        <div className="flex flex-wrap items-start gap-2">
+          <p className="max-w-[76ch] text-[15px] leading-relaxed">{summary}</p>
+          <OriginBadge origin="LLM" model={llmModel} />
+        </div>
+      )}
 
       {submitted && (
         <Alert variant="success" role="status">
