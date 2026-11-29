@@ -52,7 +52,11 @@ mvn spring-boot:run -Dspring-boot.run.profiles=api \
 | `offline` | Bộ sinh tất định từ đoạn truy xuất, không gọi mạng (test, demo không mạng) | — |
 | `anthropic` | Claude qua SDK `anthropic-java` | `ANTHROPIC_API_KEY`, `LLM_MODEL` |
 
-Với `openai_compat`, worker ép đầu ra theo JSON schema (`response_format: json_schema`) và tắt khối suy luận của Qwen3 (`enable_thinking: false`). Server có `max_model_len` 10.000 token, còn prompt (5 đoạn sổ tay) khoảng 2.000 token. Nếu LLM lỗi, quá `LLM_TIMEOUT_S` hoặc Guard loại hết các bước, brief chuyển sang checklist chuẩn (`FALLBACK`), nên kỹ thuật viên luôn có thứ để xem. Brief được cache theo (loại hỏng, yếu tố rủi ro, phiên bản KB, prompt, model), nên đổi model sẽ sinh nội dung mới.
+Với `openai_compat`, worker ép đầu ra theo JSON schema (`response_format: json_schema`) và tắt khối suy luận của Qwen3 (`enable_thinking: false`). Server có `max_model_len` 10.000 token, còn prompt (5 đoạn sổ tay) khoảng 2.000 token. Nếu LLM lỗi, quá `LLM_TIMEOUT_S` hoặc Guard loại hết các bước, brief chuyển sang checklist chuẩn (`FALLBACK`), nên kỹ thuật viên luôn có thứ để xem. Nếu sổ tay không có đoạn đủ liên quan (độ phủ dưới `kb_versions.evidence_threshold`), worker không gọi LLM và đặt `INSUFFICIENT_EVIDENCE`: vẫn là checklist chuẩn, nhưng thiết bị hiện thông báo "Chưa đủ bằng chứng trong sổ tay" (yêu cầu 2.3). Cả hai trạng thái đều lưu lý do viết cho kỹ thuật viên ở `briefs.fallback_reason` (V010); chi tiết kỹ thuật chỉ có trong log của worker.
+
+Prompt (`brief-v2`) không chứa mã máy: nội dung LLM được cache theo chữ ký ở trên và dùng chung cho mọi máy, nên prompt chỉ được chứa đúng các trường của chữ ký. Mã máy, số đo của bản ghi mở cảnh báo, điểm nguy cơ, yếu tố rủi ro (SHAP) và luật kích hoạt nằm trong khối `equipmentStatus` của payload brief. Khối này do `BriefService` dựng từ DB cho từng cảnh báo, không qua LLM, và có ngay cả khi brief còn đang soạn.
+
+Guard loại bước không bám đoạn được trích (yêu cầu 2.3: không tự tạo thao tác sửa chữa ngoài nguồn): động từ thao tác (thay, tháo, siết, bôi trơn…) phải có trong đoạn, và không quá 3 từ nội dung lạ. Ngưỡng được hiệu chỉnh trên đầu ra thật của qwen3.5:9b; khi đổi model hoặc prompt, chạy `bash backend/scripts/test.sh llm` rồi xem `backend/test-reports/surefire-reports/llm-eval-raw.json` (đầu ra thô + kết luận của Guard) trước khi chỉnh `Guard.MIN_SUPPORT` / `MAX_UNSUPPORTED_TERMS`. Brief được cache theo (loại hỏng, yếu tố rủi ro, phiên bản KB, prompt, model), nên đổi model sẽ sinh nội dung mới.
 
 ## Kiểm thử
 
@@ -80,7 +84,7 @@ Mọi endpoint nhận và trả JSON. Lỗi có dạng `{"detail": "..."}`, kèm
 |---|---|
 | Ingest (`X-API-Key`) | `POST /api/ingest`, `GET /api/ingest/machines` |
 | Đọc thêm | `GET /api/machines/{code}`, `/api/machines/{code}/readings`, `/api/alerts/{code}` (lịch sử trạng thái + bản ghi kích hoạt), `/api/alerts/{code}/checklist`, `/api/alerts/{code}/brief`, `/api/work-orders/{code}`, `/api/auth/me` |
-| Copilot | `POST /api/alerts/{code}/brief` (tạo lại brief, 202) |
+| Copilot | `POST /api/alerts/{code}/brief` (tạo lại brief, 202) · `POST /api/work-orders/{code}/maintenance-brief` (nút "Tạo lại hướng dẫn" của KTV: cùng quyền xem với GET, chỉ khi công việc còn mở và brief đang là `ERROR` / `FALLBACK`; 409 nếu đang soạn, hoặc brief `READY` / `INSUFFICIENT_EVIDENCE` vì tạo lại sẽ cho cùng kết quả) |
 | Sự kiện | `GET /api/events/stream?access_token=` (SSE; chỉ route này nhận token qua query) |
 | CRUD | `/api/areas`, `/api/admin/machines`, `/api/checklist-templates`, `/api/spare-parts` (+`/movements`), `/api/pm-plans`, `/api/incidents`, `GET /api/users` |
 | Giám sát | `GET /api/health` (không cần token), `GET /api/monitoring/summary` |

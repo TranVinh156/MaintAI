@@ -360,9 +360,52 @@ export interface MaintenanceRecommendation {
   origin: ContentOrigin;
 }
 
+/**
+ * "Tình trạng thiết bị" của brief: số đo của bản ghi đã mở cảnh báo và kết quả mô hình. Hệ thống dựng từ dữ liệu,
+ * không qua LLM (nội dung LLM dùng chung cho nhiều máy; số đo là của riêng cảnh báo này).
+ */
+export interface EquipmentStatus {
+  alertId: string;
+  machineId: string;
+  machineType?: string | null;
+  failureTypeCode?: string | null;
+  failureTypeName?: string | null;
+  /** ML = mô hình chấm; RULE = luật kỹ thuật (mô hình không dùng được lúc đó). */
+  source: 'ML' | 'RULE';
+  /** % nguy cơ của bản ghi mở cảnh báo; null khi chấm bằng luật. */
+  riskScore: number | null;
+  modelVersion?: string | null;
+  readingAt: string;
+  dataQuality?: 'VALID' | 'SUSPECT' | 'INVALID' | null;
+  /** 5 cảm biến gốc, giá trị đã định dạng kiểu Việt ("309,8"). */
+  readings: { label: string; value: string; unit?: string | null; riskFactor: boolean }[];
+  /** Tối đa 3 yếu tố làm tăng nguy cơ theo SHAP, đã định dạng ("Độ mòn dụng cụ: 208 phút"). */
+  riskFactors: string[];
+  /** Loại hỏng mà luật kỹ thuật báo cho bản ghi này ("HDF · Tản nhiệt"). */
+  ruleHits: string[];
+  hitCount?: number | null;
+}
+
+/** Trạng thái job brief (briefs.status). NONE = cảnh báo chưa có brief. */
+export type BriefStatus = 'NONE' | 'PENDING' | 'GENERATING' | 'READY' | 'INSUFFICIENT_EVIDENCE' | 'FALLBACK' | 'ERROR';
+
 export interface MaintenanceBriefPayload {
   recommendations: MaintenanceRecommendation[];
   references: MaintenanceReference[];
   /** Mô hình đã soạn các mục origin = LLM (vd. "qwen3.5:9b"). */
   llmModel?: string | null;
+  /** Không có khi chạy bằng dữ liệu mẫu (không có API). */
+  status?: BriefStatus;
+  /** GENERATED = LLM soạn và qua Guard; STATIC_FALLBACK = checklist chuẩn của nhà máy. */
+  kind?: 'GENERATED' | 'STATIC_FALLBACK' | null;
+  /** Tóm tắt do LLM viết, đã qua Guard. */
+  summary?: string | null;
+  /** Vì sao chỉ có checklist chuẩn (INSUFFICIENT_EVIDENCE / FALLBACK), viết cho KTV. */
+  fallbackReason?: string | null;
+  /** null với công việc không gắn cảnh báo nguy cơ hỏng. */
+  equipmentStatus?: EquipmentStatus | null;
+  /** Server quyết định: chỉ khi tạo lại có thể cho kết quả khác (ERROR / FALLBACK / chưa có brief, không có lần soạn đang chạy). */
+  canRegenerate?: boolean;
+  /** Lần soạn mới hơn nội dung đang hiển thị: đang chạy (PENDING / GENERATING) hoặc vừa lỗi (ERROR). */
+  regeneration?: { status: BriefStatus; error?: string | null } | null;
 }

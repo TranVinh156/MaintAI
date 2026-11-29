@@ -116,12 +116,16 @@ public final class Mappers {
         return v == null ? 0 : v;
     }
 
+    /** Số chữ số thập phân khi hiển thị một đại lượng: vòng/phút và phút là số nguyên, còn lại 1 chữ số. */
+    public static int digitsFor(String unit) {
+        return "vòng/phút".equals(unit) || "phút".equals(unit) ? 0 : 1;
+    }
+
     public static List<String> causeFactors(List<Map<String, Object>> factors) {
         List<String> out = new ArrayList<>();
         for (Map<String, Object> f : factors) {
             String unit = (String) f.get("unit");
-            int digits = "vòng/phút".equals(unit) || "phút".equals(unit) ? 0 : 1;
-            out.add(f.get("label") + ": " + number((Number) f.get("value"), digits) + (unit == null ? "" : " " + unit));
+            out.add(f.get("label") + ": " + number((Number) f.get("value"), digitsFor(unit)) + (unit == null ? "" : " " + unit));
         }
         return out;
     }

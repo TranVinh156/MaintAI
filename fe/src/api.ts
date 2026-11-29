@@ -39,6 +39,9 @@ export const api = {
   // EventSource không gửi được header Authorization: backend chỉ nhận ?access_token= ở đúng route này.
   eventsUrl: () => `${baseUrl}/api/events/stream?access_token=${encodeURIComponent(accessToken ?? '')}`,
   getMaintenanceBrief: (workOrderId: string) => request<MaintenanceBriefPayload>(`/api/work-orders/${workOrderId}/maintenance-brief`),
+  /** Nút "Tạo lại hướng dẫn": 202 + job mới, 409 khi đang soạn hoặc tạo lại vô ích. */
+  regenerateMaintenanceBrief: (workOrderId: string) =>
+    request<{ briefId: number; status: string }>(`/api/work-orders/${workOrderId}/maintenance-brief`, { method: 'POST' }),
   loginSupervisor: (username: string, password: string) =>
     request<{ accessToken: string; user: { name: string; role: BackendRole } }>('/api/auth/supervisor/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   requestTechnicianOtp: (phone: string) =>

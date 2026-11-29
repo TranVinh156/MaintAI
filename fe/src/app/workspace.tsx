@@ -21,6 +21,8 @@ const BACK_LABEL: Partial<Record<Page, string>> = {
 
 /** Sự kiện SSE làm mới dữ liệu (vận hành + quản lý). */
 const REFRESH_EVENTS = ['reading.ingested', 'alert.updated', 'work_order.created', 'work_order.updated', 'brief.updated', 'machine.stale', 'shift.updated'];
+/** Chu kỳ hỏi lại brief đang soạn (worker chờ LLM tối đa LLM_TIMEOUT_S, mặc định 60 s). */
+const BRIEF_POLL_MS = 5000;
 export type WorkflowDialog = 'assign' | 'escalate' | 'false' | 'finish';
 export type DetailTab = 'checklist' | 'brief' | 'records';
 export type FeedbackState = Record<string, string>;
@@ -74,6 +76,7 @@ function useWorkspaceState() {
   const [apiError, setApiError] = useState('');
   const [maintenanceBrief, setMaintenanceBrief] = useState<MaintenanceBriefPayload>(initialMaintenanceBrief);
   const [briefLoading, setBriefLoading] = useState(false);
+  const [regeneratingBrief, setRegeneratingBrief] = useState(false);
   const [briefError, setBriefError] = useState('');
 
   useEffect(() => {
@@ -134,6 +137,20 @@ function useWorkspaceState() {
       .finally(() => { if (!cancelled) setBriefLoading(false); });
     return () => { cancelled = true; };
   }, [role, page, detailTab, currentOrder?.id]);
+
+  // Brief đang soạn (lần đầu, hoặc soạn lại phía sau nội dung cũ): hỏi lại định kỳ tới khi worker xong (READY /
+  // INSUFFICIENT_EVIDENCE / FALLBACK / ERROR), để KTV mở tab sớm vẫn thấy hướng dẫn hoặc thông báo thiếu bằng chứng.
+  const inFlight = (s?: string) => s === 'PENDING' || s === 'GENERATING';
+  const briefInFlight = inFlight(maintenanceBrief.status) || inFlight(maintenanceBrief.regeneration?.status);
+  useEffect(() => {
+    if (!apiConfigured || !briefInFlight || page !== 'task-detail' || detailTab !== 'brief' || !currentOrder) return;
+    let cancelled = false;
+    const orderId = currentOrder.id;
+    const timer = window.setTimeout(() => {
+      api.getMaintenanceBrief(orderId).then(data => { if (!cancelled) setMaintenanceBrief(data); }).catch(() => undefined);
+    }, BRIEF_POLL_MS);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [briefInFlight, maintenanceBrief, page, detailTab, currentOrder?.id]);
 
   const currentAssignment = currentAlert ? orders.find(o => o.alertId === currentAlert.id) : undefined;
   const assignmentLocked = Boolean(currentAssignment) || Boolean(currentAlert && currentAlert.status !== 'new');
@@ -261,6 +278,22 @@ function useWorkspaceState() {
     toast.success(`Đã giao việc ${createdOrder.id} cho ${assigneeToAssign ? assigneeToAssign.name : areaToAssign}.`);
   };
 
+  /** "Tạo lại hướng dẫn": gửi job mới rồi tải lại để nhận trạng thái soạn lại (vòng hỏi lại ở trên lo phần còn lại). */
+  const regenerateBrief = async () => {
+    if (!apiConfigured || !currentOrder) return;
+    const orderId = currentOrder.id;
+    setRegeneratingBrief(true);
+    try {
+      await api.regenerateMaintenanceBrief(orderId);
+      setMaintenanceBrief(await api.getMaintenanceBrief(orderId));
+      toast.success('Đã gửi yêu cầu soạn lại hướng dẫn.');
+    } catch (e) {
+      toast.error(errorMessage(e, 'Không thể yêu cầu soạn lại hướng dẫn.'));
+    } finally {
+      setRegeneratingBrief(false);
+    }
+  };
+
   const acknowledge = async () => {
     if (!currentOrder) return;
     let updated: WorkOrder;
@@ -349,6 +382,7 @@ function useWorkspaceState() {
     dialog, setDialog, referenceDocument, setReferenceDocument,
     // hướng dẫn bảo trì
     maintenanceBrief, briefLoading, briefError, feedback, setFeedback, feedbackSubmitted, savingFeedback, submitRecommendationFeedback,
+    regenerateBrief, regeneratingBrief,
   };
 }
 

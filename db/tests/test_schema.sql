@@ -316,6 +316,18 @@ UPDATE briefs SET status = 'READY', content_id = :c1, started_at = now(), comple
 WHERE id = :b1;
 SELECT test_util.ok((SELECT count(*) = 1 FROM briefs WHERE id = :b1 AND status = 'READY'), 'worker hoàn tất brief');
 
+-- V010: thiếu bằng chứng = thông báo + vẫn chuyển sang checklist chuẩn (yêu cầu 2.3).
+SELECT test_util.expect_error(format($q$UPDATE briefs SET status = 'INSUFFICIENT_EVIDENCE' WHERE id = %s$q$, :b1),
+  '23514', 'V010: INSUFFICIENT_EVIDENCE phải có lý do');
+SELECT test_util.expect_error(format($q$UPDATE briefs SET status = 'INSUFFICIENT_EVIDENCE', content_id = NULL, fallback_reason = 'x' WHERE id = %s$q$, :b1),
+  '23514', 'V010: INSUFFICIENT_EVIDENCE vẫn kèm checklist chuẩn');
+SELECT test_util.expect_error(format($q$UPDATE briefs SET fallback_reason = 'x' WHERE id = %s$q$, :b1),
+  '23514', 'V010: brief READY không mang lý do fallback');
+UPDATE briefs SET status = 'INSUFFICIENT_EVIDENCE', fallback_reason = 'Độ phủ 0.10, dưới ngưỡng 0.24' WHERE id = :b1;
+SELECT test_util.ok((SELECT fallback_reason IS NOT NULL FROM briefs WHERE id = :b1 AND status = 'INSUFFICIENT_EVIDENCE'),
+                    'V010: worker ghi được trạng thái thiếu bằng chứng kèm lý do');
+UPDATE briefs SET status = 'READY', fallback_reason = NULL WHERE id = :b1;
+
 UPDATE outbox_events SET status = 'DONE', processed_at = now(), attempts = attempts + 1
 WHERE aggregate_type = 'brief' AND aggregate_id = :b1;
 SELECT test_util.ok((SELECT count(*) = 1 FROM outbox_events WHERE aggregate_id = :b1 AND status = 'DONE'),

@@ -13,6 +13,7 @@ public final class TestProps {
     private long mlTimeoutMs = 500;
     private boolean ingestPaused = false;
     private String corsOrigins = "http://localhost:5173";
+    private boolean copilotEnabled = false;
 
     private TestProps() {}
 
@@ -27,11 +28,12 @@ public final class TestProps {
     public TestProps mlTimeoutMs(long v) { this.mlTimeoutMs = v; return this; }
     public TestProps ingestPaused(boolean v) { this.ingestPaused = v; return this; }
     public TestProps corsOrigins(String v) { this.corsOrigins = v; return this; }
+    public TestProps copilotEnabled(boolean v) { this.copilotEnabled = v; return this; }
 
     public AppProperties build() {
         return new AppProperties(appEnv, STRONG_SECRET, 3600, otpDevCode, 300, 5, inferenceMode, mlUrl, mlTimeoutMs,
                 ingestPaused, false, 60, 1500, false, corsOrigins, "Asia/Ho_Chi_Minh", "../ml/data/ai4i2020.csv",
-                new AppProperties.Worker(5, 120, 3, false),
+                new AppProperties.Worker(5, 120, 3, copilotEnabled),
                 new AppProperties.Llm("offline", "claude-opus-5-5", 60, "", "", "", ""),
                 new AppProperties.Simulator("http://localhost:8080", "k", 600, 0.02, 0.01, "", 7),
                 new AppProperties.Seed(2, false));
