@@ -191,5 +191,46 @@ Traceability (FR-09): `model_card.json` ghi phiên bản model, mô hình đư�
 1. **AI4I là dữ liệu tổng hợp** sinh từ quy tắc công khai — hiệu năng ở đây không chứng minh giá trị trên xưởng thật (ASM-01); rule core đã cho thấy ngưỡng vật lý rất mạnh khi quy luật cố định.
 2. **Không có chiều thời gian** — không mô phỏng được P–F window, drift, hay false alarm theo episode; cần sensor simulator (mục 2.2 CHỦ ĐỀ 3) và đánh giá stream ở tuần tích hợp.
 3. **ECE = 0.073** — risk score hiện là pseudo-probability do class weighting; nếu tầng cảnh báo cần xác suất hiệu chỉnh thật, thêm bước hiệu chỉnh (isotonic/sigmoid) fit trên validation ở phiên bản sau.
-4. **Hybrid rule + ML** (rule core làm lớp lưới an toàn, ML bắt TWF + cung cấp score) là hướng nâng recall khi có ma trận chi phí.
+4. **Hybrid rule + ML:** đã triển khai trong module ML, xem mục 13.
 5. Slice loại máy H (5 ca hỏng) không kiểm định được — cần dữ liệu mô phỏng.
+
+## 13. Hybrid luật và ML
+
+Luật vật lý làm lưới an toàn cho mô hình, triển khai trọn trong module ML: `src/hybrid.py`, endpoint `/decide`, cấu hình `models/<phiên bản>/hybrid.json` có `hybrid_version` riêng. `/predict` giữ nguyên, chỉ trả điểm.
+
+**Bảng quyết định**, theo thứ tự ưu tiên:
+
+| # | Điều kiện | Mức | Nguồn |
+|---|---|---|---|
+| 1 | Điểm ML ≥ ngưỡng alert | INSPECT | ML |
+| 2 | Luật lõi HDF, PWF hoặc OSF kích hoạt | INSPECT | RULE |
+| 3 | Điểm ML ≥ ngưỡng watch | WATCH | ML |
+| 4 | Dao trong cửa sổ mòn 200 đến 240 phút và điểm ML ≥ cổng TWF | WATCH | RULE_TWF |
+| 5 | Còn lại | NORMAL | ML |
+| | Bản ghi vi phạm data contract | UNRELIABLE | DATA |
+
+**Vì sao cửa sổ mòn dao chỉ lên WATCH:** đưa cả cửa sổ vào INSPECT nâng Recall test lên 0,93 đến 0,96 nhưng Precision rơi xuống 0,29 đến 0,37, dưới mục tiêu 0,50. Trong AI4I, dao hỏng hoặc được thay ngẫu nhiên khi độ mòn trong khoảng này; ngoài đời đây là lịch thay dao, nên nhắc ở mức WATCH là đủ.
+
+**Cổng TWF chọn trên validation:** cổng cao nhất trong lưới 0 đến 0,2 mà Recall ở mức INSPECT hoặc WATCH không thấp hơn khi không có cổng. Kết quả là 0,2: số bản ghi lên WATCH vì luật TWF trên validation giảm từ 57 xuống 25 mà không mất ca hỏng nào.
+
+**Kết quả trên test:**
+
+| | Chỉ ML | Hybrid |
+|---|---|---|
+| Recall ở mức INSPECT | 0,868 | 0,868 |
+| Precision ở mức INSPECT | 0,567 | 0,567 |
+| Recall tính cả WATCH | 0,941 | 0,956 |
+| Số bản ghi ở mức WATCH | 110 | 142 |
+| Ca TWF bắt được ở mức WATCH hoặc INSPECT | 7/10 | 8/10 |
+
+Trên AI4I sạch, luật lõi không bắt thêm ca nào ở mức INSPECT: mô hình đã bắt đủ các ca HDF, PWF, OSF. Giá trị của luật lõi hiện ra khi mô hình xuống cấp:
+
+| Kịch bản lỗi | Recall INSPECT, chỉ ML | Recall INSPECT, hybrid |
+|---|---|---|
+| Điểm ML giảm 30%, ví dụ hiệu chỉnh lệch sau khi train lại | 0,838 | 0,853 |
+| Điểm ML hỏng, ví dụ nạp nhầm file mô hình | 0,000 | 0,838 |
+| Cảm biến tốc độ đọc thấp 5% | 0,824 | 0,824 |
+
+Kịch bản cuối cho thấy giới hạn: luật dùng chính các cảm biến mà mô hình dùng, nên khi cảm biến lệch thì luật cũng lệch theo. Trường hợp đó dựa vào giám sát drift, `python -m src.drift_check`.
+
+Số liệu đầy đủ trong `reports/evaluation.json`, khóa `hybrid`; kiểm thử trong `tests/test_hybrid.py`.

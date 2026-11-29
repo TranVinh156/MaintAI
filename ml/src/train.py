@@ -22,7 +22,7 @@ from sklearn.metrics import average_precision_score, precision_recall_curve
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from . import config
+from . import config, hybrid
 from .data import engineer_features, load_split
 from .policy import build_policy
 from .provenance import git_info, libraries
@@ -231,6 +231,9 @@ def run(output_dir=None, seed=config.RANDOM_STATE, split_path=None):
         json.dump(model_card, f, indent=2, ensure_ascii=False, default=str)
     with open(output_dir / "policy.json", "w", encoding="utf-8") as f:
         json.dump(policy, f, indent=2, ensure_ascii=False, default=str)
+    # Hybrid luật và ML: cổng TWF chọn trên validation, cùng nguyên tắc với ngưỡng (src/hybrid.py)
+    hybrid_cfg = hybrid.fit(splits.val, p_val, policy, version)
+    hybrid.write(hybrid_cfg, output_dir)
 
     print(f"Đã chọn mô hình: {best_name}")
     print("Val PR-AUC:", json.dumps(val_ap, indent=2))
@@ -238,6 +241,7 @@ def run(output_dir=None, seed=config.RANDOM_STATE, split_path=None):
     print(f"Val @ alert: recall={t['val_recall_at_alert']:.3f}, precision={t['val_precision_at_alert']:.3f}")
     print(f"Phiên bản mô hình: {version}")
     print(f"Phiên bản policy:  {policy['policy_version']}")
+    print(f"Phiên bản hybrid:  {hybrid_cfg['hybrid_version']}, cổng TWF {hybrid_cfg['twf_min_risk']}")
     return model_card
 
 

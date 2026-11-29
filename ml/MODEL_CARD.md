@@ -103,21 +103,46 @@ cận dưới của Recall là 78,0%, thấp hơn mục tiêu.
 
 ## 6. Giới hạn và rủi ro
 
-- **Hỏng do mòn dao TWF bị bỏ sót nhiều:** Recall chỉ 30,0% trên 10 ca. Luật đầy đủ bắt tốt hơn nhóm này, nên Rule Engine phải luôn chạy song song.
+- **Hỏng do mòn dao TWF bị bỏ sót nhiều:** Recall chỉ 30,0% trên 10 ca. Hybrid ở mục 7 bổ sung luật cửa sổ mòn dao ở mức WATCH.
 - **Mẫu nhỏ ở một số nhóm:** máy loại H chỉ có 5 ca hỏng trên test; con số Recall của nhóm này chưa đủ tin cậy.
 - **Ngưỡng không có biên an toàn:** ngưỡng cảnh báo trùng điểm của một ca hỏng trên validation; dữ liệu thay đổi nhẹ có thể làm mất ca đó.
 - **Dữ liệu mô phỏng:** AI4I 2020 không phải dữ liệu xưởng thật. Cần giám sát drift khi chạy thật và train lại theo quy tắc trong `docs/trien-khai-ml.md`.
 - **Sai đơn vị cảm biến** như mô-men tính bằng kNm vẫn qua được kiểm tra khoảng hợp lệ ở một số giá trị; việc phát hiện dựa vào giám sát drift.
 - **Giải thích là xấp xỉ:** thay từng đại lượng bằng trung vị của tập train rồi đo mức điểm giảm; chỉ nên dùng để gợi ý hướng kiểm tra.
 
-## 7. Triển khai
+## 7. Hybrid luật và ML
 
-- Dịch vụ FastAPI trong container `ml`, endpoint `/predict`, `/predict_batch`, `/validate`, `/health`.
+Mức cảnh báo cuối do `/decide` quyết định, phiên bản `maintai-hybrid-57cc692f`:
+- INSPECT khi điểm ML từ ngưỡng alert trở lên, **hoặc luật lõi HDF, PWF, OSF kích hoạt**.
+- WATCH khi điểm ML từ ngưỡng watch trở lên, hoặc dao trong cửa sổ mòn 200 đến 240 phút và điểm ML từ 0,20 trở lên. Mức cổng này chọn trên validation.
+- Cửa sổ mòn dao chỉ đẩy lên WATCH, vì đưa vào INSPECT làm Precision rơi dưới mục tiêu.
+
+| Trên tập test | Chỉ ML | Hybrid |
+|---|---|---|
+| Recall ở mức INSPECT | 86,8% | 86,8% |
+| Precision ở mức INSPECT | 56,7% | 56,7% |
+| Recall tính cả WATCH | 94,1% | 95,6% |
+| Số bản ghi ở mức WATCH | 110 | 142 |
+| Ca TWF bắt được ở mức WATCH hoặc INSPECT | 7/10 | 8/10 |
+
+**Lưới an toàn khi ML xuống cấp**, Recall ở mức INSPECT:
+
+| Kịch bản | Chỉ ML | Hybrid |
+|---|---|---|
+| điểm ML giảm 30%, ví dụ hiệu chỉnh lệch sau khi train lại | 83,8% | 85,3% |
+| điểm ML hỏng, ví dụ nạp nhầm file mô hình | 0,0% | 83,8% |
+| cảm biến tốc độ đọc thấp 5% | 82,3% | 82,3% |
+
+Luật dùng chính các cảm biến mà mô hình dùng, nên khi cảm biến lệch thì luật cũng lệch theo; trường hợp đó dựa vào giám sát drift.
+
+## 8. Triển khai
+
+- Dịch vụ FastAPI trong container `ml`, endpoint `/predict` chỉ trả điểm, `/decide` trả mức cảnh báo hybrid, `/predict_batch`, `/validate`, `/health`.
 - Phiên bản chọn bằng biến `MODEL_VERSION`; phiên bản không hợp lệ thì dịch vụ không khởi động.
 - Server ngắt chờ sau 1.500 ms và chuyển sang Rule Engine khi ML lỗi, chậm hoặc lệch phiên bản với policy.
 - Latency, thông lượng, tài nguyên và quy trình rollback: xem `docs/trien-khai-ml.md` trong repo MaintAI.
 
-## 8. Truy vết
+## 9. Truy vết
 
 | Mục | Giá trị |
 |---|---|

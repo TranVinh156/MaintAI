@@ -25,6 +25,7 @@ from . import config
 ENV_VAR = "MODEL_VERSION"
 REGISTRY_FILE = "registry.json"
 ARTIFACTS = ("binary_model.joblib", "failure_type_models.joblib", "model_card.json", "policy.json")
+OPTIONAL_ARTIFACTS = ("hybrid.json",)   # phiên bản cũ chưa có thì dùng cấu hình mặc định của src/hybrid.py
 
 
 class ModelVersionError(RuntimeError):

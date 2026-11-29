@@ -830,6 +830,54 @@
       "top2_accuracy": 1.0
     }
   },
+  "hybrid": {
+    "hybrid_version": "maintai-hybrid-57cc692f",
+    "twf_min_risk": 0.2,
+    "ml": {
+      "recall_inspect": 0.8676,
+      "precision_inspect": 0.5673,
+      "false_alarms_inspect": 45,
+      "recall_inspect_or_watch": 0.9412,
+      "watch_records": 110,
+      "watch_rate": 0.055,
+      "twf_caught_inspect_or_watch": 7,
+      "twf_failures": 10
+    },
+    "hybrid": {
+      "recall_inspect": 0.8676,
+      "precision_inspect": 0.5673,
+      "false_alarms_inspect": 45,
+      "recall_inspect_or_watch": 0.9559,
+      "watch_records": 142,
+      "watch_rate": 0.071,
+      "twf_caught_inspect_or_watch": 8,
+      "twf_failures": 10
+    },
+    "sources": {
+      "ML": 1968,
+      "RULE_TWF": 32
+    },
+    "stress": {
+      "điểm ML giảm 30%, ví dụ hiệu chỉnh lệch sau khi train lại": {
+        "ml_recall_inspect": 0.8382,
+        "ml_precision_inspect": 0.8769,
+        "hybrid_recall_inspect": 0.8529,
+        "hybrid_precision_inspect": 0.8788
+      },
+      "điểm ML hỏng, ví dụ nạp nhầm file mô hình": {
+        "ml_recall_inspect": 0.0,
+        "ml_precision_inspect": 0.0,
+        "hybrid_recall_inspect": 0.8382,
+        "hybrid_precision_inspect": 1.0
+      },
+      "cảm biến tốc độ đọc thấp 5%": {
+        "ml_recall_inspect": 0.8235,
+        "ml_precision_inspect": 0.3889,
+        "hybrid_recall_inspect": 0.8235,
+        "hybrid_precision_inspect": 0.381
+      }
+    }
+  },
   "assumption_false_alarm_per_shift": {
     "rows_per_shift": 14400,
     "note": "1 ca = 8h x 30 may x 1 ban ghi/phut; bao gom dedup can khau hysteresis o tang canh bao"

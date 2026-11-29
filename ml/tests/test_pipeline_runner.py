@@ -236,4 +236,5 @@ class TestPackage:
         root = tmp_path / "empty-store"
         dst, status = pipeline.package(candidate, candidate / "reports", root)
         assert status == "new" and sorted(p.name for p in root.iterdir()) == [dst.name]
-        assert {p.name for p in dst.iterdir()} == {*registry.ARTIFACTS, "evaluation.json", "evaluation.md"}
+        assert {p.name for p in dst.iterdir()} == {*registry.ARTIFACTS, *registry.OPTIONAL_ARTIFACTS,
+                                                   "evaluation.json", "evaluation.md"}

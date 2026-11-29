@@ -59,6 +59,11 @@ MUTANTS = {
     "pipeline chạy tiếp sau bước lỗi": replace(
         "src/pipeline.py", 'log.update(status="failed", failed_stage=name)\n            break',
         'log.update(status="failed", failed_stage=name)'),
+    "luật lõi không còn nâng lên INSPECT": replace(
+        "src/hybrid.py", 'rule_inspect = cfg["core_inspect"] & core & ~ml_inspect',
+        'rule_inspect = cfg["core_inspect"] & core & ml_inspect'),
+    "cửa sổ mòn dao đẩy thẳng lên INSPECT": replace(
+        "src/hybrid.py", 'level, source = "WATCH", "RULE_TWF"', 'level, source = "INSPECT", "RULE_TWF"'),
     "dự đoán theo lô trả lệch thứ tự": replace(
         "src/predict.py", "for row, i in enumerate(ok):", "for row, i in enumerate(reversed(ok)):"),
 }

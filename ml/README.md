@@ -12,12 +12,13 @@ python3 -m src.pipeline --reason "..." [--promote]   # cả pipeline: kiểm d�
 python3 -m src.train        # riêng bước train, ghi vào runs/staging/
 python3 -m src.evaluate     # đánh giá phiên bản đang dùng: mọi baseline, khoảng tin cậy, ca khó -> reports/evaluation.json, .md
 python3 -m src.model_card   # sinh MODEL_CARD.md từ model card và báo cáo đánh giá
-python3 -m pytest tests/    # 153 test (xem docs/kiem-thu.md §5); thêm -m "not slow" để bỏ test train lại toàn bộ
+python3 -m pytest tests/    # 220 test (xem docs/kiem-thu.md §5); thêm -m "not slow" để bỏ test train lại toàn bộ
 python3 -m src.predict      # demo API suy luận
+python3 -m src.hybrid       # chọn cổng TWF trên validation, ghi hybrid.json cho phiên bản đang dùng
 python3 -m src.drift_check cua-so.csv   # drift của một cửa sổ dữ liệu mới: mã thoát 0 OK, 1 WARN, 2 ALERT
 ```
 
-Triển khai, chọn phiên bản bằng `MODEL_VERSION`, rollback, đo tải và quy tắc train lại: `docs/trien-khai-ml.md`. Thông tin mô hình cho người đọc: [MODEL_CARD.md](MODEL_CARD.md).
+Mức cảnh báo hybrid luật và ML qua `/decide`: `REPORT.md` mục 13. Triển khai, chọn phiên bản bằng `MODEL_VERSION`, rollback, đo tải và quy tắc train lại: `docs/trien-khai-ml.md`. Thông tin mô hình cho người đọc: [MODEL_CARD.md](MODEL_CARD.md).
 
 Trên Windows dùng `python` thay cho `python3`. Nên cài trong môi trường ảo riêng vì `scikit-learn` được khóa đúng phiên bản đã train mô hình.
 

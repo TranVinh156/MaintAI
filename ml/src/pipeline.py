@@ -177,6 +177,9 @@ def package(candidate: Path, reports: Path, models_root: Path) -> tuple[Path, st
     tmp.mkdir(parents=True)
     for name in registry.ARTIFACTS:
         shutil.copy2(candidate / name, tmp / name)
+    for name in registry.OPTIONAL_ARTIFACTS:
+        if (candidate / name).is_file():
+            shutil.copy2(candidate / name, tmp / name)
     for name in ("evaluation.json", "evaluation.md"):
         shutil.copy2(reports / name, tmp / name)
     tmp.rename(dst)            # đổi tên một lần: không bao giờ có thư mục phiên bản dở dang
