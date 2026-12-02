@@ -8,3 +8,6 @@ ml/test-reports/
 docs/~$*
 ml/.coverage
 ml/runs/
+
+# Claude Code local config/skills
+.claude/
