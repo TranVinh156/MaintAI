@@ -19,9 +19,10 @@ import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from src import config
+from src import config, hybrid
 from src.data import engineer_features, load_raw, make_splits, validate_record
-from src.predict import _load, active_model_source, predict, predict_many
+from src.policy import load_policy
+from src.predict import _load, active_model_source, decide_hybrid, predict, predict_many
 
 SENSOR_FEATURES = [
     "Air temperature [K]", "Process temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]",
@@ -31,11 +32,19 @@ MAX_BATCH = 1000   # giới hạn một lô để một yêu cầu không chiế
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _load(None)       # chọn phiên bản, nạp model và tính baseline trước request đầu tiên; lỗi thì không khởi động
+    _decision_config.cache_clear()
+    _decision_config()
     _baseline()
     yield
 
 
 app = FastAPI(title="MaintAI ML Component", version="1.0.0", lifespan=lifespan)
+
+
+@lru_cache(maxsize=1)
+def _decision_config() -> tuple[dict, dict]:
+    """Policy và cấu hình hybrid của phiên bản đang phục vụ, đọc một lần khi khởi động."""
+    return load_policy(), hybrid.load()
 
 
 @lru_cache(maxsize=1)
@@ -73,7 +82,9 @@ class PredictBatchIn(BaseModel):
 @app.get("/health")
 def health():
     card, _b, modes = _load(None)
+    policy, cfg = _decision_config()
     return {"status": "ok", "model_version": card["model_version"], "model_source": active_model_source(),
+            "policy_version": policy["policy_version"], "hybrid_version": cfg.get("hybrid_version"),
             "algorithm": card["selected_model"], "failure_type_models": sorted(modes),
             "sklearn_version": card["sklearn_version"]}
 
@@ -92,6 +103,21 @@ def predict_batch_endpoint(body: PredictBatchIn):
     """Nhiều bản ghi một lần, cho seed, simulator và đánh giá lại hàng loạt. Không kèm giải thích."""
     results = predict_many(body.records)
     return {"model_version": results[0]["model_version"], "count": len(results), "results": results}
+
+
+@app.post("/decide")
+def decide_endpoint(body: PredictIn):
+    """Mức cảnh báo hybrid: điểm ML, luật vật lý làm lưới an toàn, tầng WATCH cho cửa sổ mòn dao.
+
+    Trả mọi trường của /predict cộng alert_level, alert_source (ML, RULE, RULE_TWF, DATA), rule_hits,
+    policy_version, hybrid_version. /predict giữ nguyên hợp đồng chỉ trả điểm cho Server.
+    """
+    policy, cfg = _decision_config()
+    out = decide_hybrid(body.record, policy=policy, cfg=cfg)
+    out["explanations"] = []
+    if out["status"] == "OK" and body.explain:
+        out["explanations"] = _explain(body.record, out["risk_score"])
+    return out
 
 
 @app.post("/validate")

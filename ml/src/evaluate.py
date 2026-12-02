@@ -29,7 +29,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from . import config, hard_cases
+from . import config, hard_cases, hybrid
 from .data import engineer_features, load_split, split_source
 from .rules import rule_alert
 from .train import MODELS, NEEDS_SAMPLE_WEIGHTS, choose_threshold, fit_with_class_weights
@@ -408,6 +408,12 @@ def run(models_dir=None, reports_dir=config.REPORTS_DIR, split_path=None, n_boot
             "threshold_sweep": threshold_sweep(y_test, p_test),
         },
         "failure_type_extension": ftype,
+        # Hybrid luật và ML (src/hybrid.py): mức INSPECT không được kém ML; tầng TWF chỉ thêm WATCH
+        "hybrid": {
+            **hybrid.report(test, p_test, policy, hybrid.load(models_dir)),
+            "stress": hybrid.stress_report(test, p_test, policy, hybrid.load(models_dir),
+                                           lambda d: model.predict_proba(engineer_features(d))[:, 1]),
+        },
         "assumption_false_alarm_per_shift": {
             "rows_per_shift": config.ROWS_PER_SHIFT,
             "note": "1 ca = 8h x 30 may x 1 ban ghi/phut; bao gom dedup can khau hysteresis o tang canh bao",
@@ -488,6 +494,20 @@ def markdown_summary(result) -> str:
     for name, h in result["test"]["hard_cases_ml"].items():
         recall = f"{h['recall']:.3f} {_fmt_ci(h['recall_ci'])}" if h["recall"] is not None else "-"
         lines.append(f"| {name} | {h['n']} | {h['failures']} | {recall} | {h['false_alarms']} |")
+    hy = result.get("hybrid")
+    if hy:
+        lines += ["", f"## Hybrid luật và ML (`{hy['hybrid_version']}`, cổng TWF {hy['twf_min_risk']})", "",
+                  "| Cách quyết định | Recall INSPECT | Precision INSPECT | Recall INSPECT hoặc WATCH | Số WATCH "
+                  "| TWF bắt được |",
+                  "|---|---|---|---|---|---|"]
+        for key, label in (("ml", "Chỉ ML"), ("hybrid", "Hybrid")):
+            b = hy[key]
+            lines.append(f"| {label} | {b['recall_inspect']:.3f} | {b['precision_inspect']:.3f} "
+                         f"| {b['recall_inspect_or_watch']:.3f} | {b['watch_records']} "
+                         f"| {b['twf_caught_inspect_or_watch']}/{b['twf_failures']} |")
+        lines += ["", "| Kịch bản lỗi | Recall INSPECT, chỉ ML | Recall INSPECT, hybrid |", "|---|---|---|"]
+        for name, s in hy["stress"].items():
+            lines.append(f"| {name} | {s['ml_recall_inspect']:.3f} | {s['hybrid_recall_inspect']:.3f} |")
     return "\n".join(lines) + "\n"
 
 

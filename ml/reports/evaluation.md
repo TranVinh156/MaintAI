@@ -23,3 +23,16 @@ Cột cảnh báo sai: chia cho mọi bản ghi / chia cho bản ghi bình thư�
 | near_pwf | 31 | 10 | 1.000 [1.000, 1.000] | 3 |
 | near_osf | 20 | 6 | 1.000 [1.000, 1.000] | 3 |
 | near_threshold | 31 | 1 | 0.000 [0.000, 0.000] | 15 |
+
+## Hybrid luật và ML (`maintai-hybrid-57cc692f`, cổng TWF 0.2)
+
+| Cách quyết định | Recall INSPECT | Precision INSPECT | Recall INSPECT hoặc WATCH | Số WATCH | TWF bắt được |
+|---|---|---|---|---|---|
+| Chỉ ML | 0.868 | 0.567 | 0.941 | 110 | 7/10 |
+| Hybrid | 0.868 | 0.567 | 0.956 | 142 | 8/10 |
+
+| Kịch bản lỗi | Recall INSPECT, chỉ ML | Recall INSPECT, hybrid |
+|---|---|---|
+| điểm ML giảm 30%, ví dụ hiệu chỉnh lệch sau khi train lại | 0.838 | 0.853 |
+| điểm ML hỏng, ví dụ nạp nhầm file mô hình | 0.000 | 0.838 |
+| cảm biến tốc độ đọc thấp 5% | 0.824 | 0.824 |

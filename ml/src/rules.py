@@ -62,3 +62,12 @@ def rule_modes(df: pd.DataFrame) -> pd.DataFrame:
 
 def expected_alert_rate_on(df: pd.DataFrame) -> float:
     return float(rule_alert(df)["alert"].mean())
+
+
+def rule_flags(record: dict) -> dict:
+    """Cờ luật cho MỘT bản ghi hợp lệ, cùng code với rule_alert để hai đường không lệch nhau.
+
+    Trả {"core", "hdf", "pwf", "osf", "twf"} dạng bool. Bản ghi phải qua validate_record trước.
+    """
+    row = rule_alert(pd.DataFrame([record])).iloc[0]
+    return {k: bool(row[k]) for k in ("core", "hdf", "pwf", "osf", "twf")}

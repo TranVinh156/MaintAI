@@ -1,0 +1,48 @@
+{
+  "core_inspect": true,
+  "twf_watch": true,
+  "twf_min_risk": 0.2,
+  "hybrid_version": "maintai-hybrid-57cc692f",
+  "rule": "INSPECT: p>=alert or core(HDF|PWF|OSF); WATCH: p>=watch or (TWF window and p>=twf_min_risk); NORMAL otherwise; invalid record: UNRELIABLE",
+  "derived_from": {
+    "model_version": "maintai-ml-b0f0d488",
+    "policy_version": "maintai-policy-2133c0cc",
+    "gate_rule": "cổng cao nhất giữ nguyên Recall ở mức INSPECT hoặc WATCH so với không có cổng, trên validation",
+    "gates": [
+      {
+        "twf_min_risk": 0.0,
+        "recall_inspect_or_watch": 0.9853,
+        "watch_rule_twf": 57
+      },
+      {
+        "twf_min_risk": 0.01,
+        "recall_inspect_or_watch": 0.9853,
+        "watch_rule_twf": 55
+      },
+      {
+        "twf_min_risk": 0.02,
+        "recall_inspect_or_watch": 0.9853,
+        "watch_rule_twf": 44
+      },
+      {
+        "twf_min_risk": 0.05,
+        "recall_inspect_or_watch": 0.9853,
+        "watch_rule_twf": 40
+      },
+      {
+        "twf_min_risk": 0.1,
+        "recall_inspect_or_watch": 0.9853,
+        "watch_rule_twf": 35
+      },
+      {
+        "twf_min_risk": 0.2,
+        "recall_inspect_or_watch": 0.9853,
+        "watch_rule_twf": 25
+      }
+    ],
+    "val_recall_inspect": 0.8529,
+    "val_precision_inspect": 0.58,
+    "val_recall_inspect_or_watch": 0.9853
+  },
+  "created_at": "2026-11-29T16:15:07"
+}

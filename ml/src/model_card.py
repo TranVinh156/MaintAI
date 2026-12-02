@@ -33,6 +33,40 @@ def _ci(ci):
     return f"{_pct(ci[0])} đến {_pct(ci[1])}"
 
 
+def _hybrid_section(ev: dict) -> str:
+    """Mục hybrid luật và ML, chỉ có khi evaluation.json có phần hybrid."""
+    hy = ev.get("hybrid")
+    if not hy:
+        return ""
+    ml, hb = hy["ml"], hy["hybrid"]
+    stress = "\n".join(f"| {name} | {_pct(s['ml_recall_inspect'])} | {_pct(s['hybrid_recall_inspect'])} |"
+                       for name, s in hy["stress"].items())
+    return f"""## 7. Hybrid luật và ML
+
+Mức cảnh báo cuối do `/decide` quyết định, phiên bản `{hy['hybrid_version']}`:
+- INSPECT khi điểm ML từ ngưỡng alert trở lên, **hoặc luật lõi HDF, PWF, OSF kích hoạt**.
+- WATCH khi điểm ML từ ngưỡng watch trở lên, hoặc dao trong cửa sổ mòn 200 đến 240 phút và điểm ML từ {_num(hy['twf_min_risk'], 2)} trở lên. Mức cổng này chọn trên validation.
+- Cửa sổ mòn dao chỉ đẩy lên WATCH, vì đưa vào INSPECT làm Precision rơi dưới mục tiêu.
+
+| Trên tập test | Chỉ ML | Hybrid |
+|---|---|---|
+| Recall ở mức INSPECT | {_pct(ml['recall_inspect'])} | {_pct(hb['recall_inspect'])} |
+| Precision ở mức INSPECT | {_pct(ml['precision_inspect'])} | {_pct(hb['precision_inspect'])} |
+| Recall tính cả WATCH | {_pct(ml['recall_inspect_or_watch'])} | {_pct(hb['recall_inspect_or_watch'])} |
+| Số bản ghi ở mức WATCH | {ml['watch_records']} | {hb['watch_records']} |
+| Ca TWF bắt được ở mức WATCH hoặc INSPECT | {ml['twf_caught_inspect_or_watch']}/{ml['twf_failures']} | {hb['twf_caught_inspect_or_watch']}/{hb['twf_failures']} |
+
+**Lưới an toàn khi ML xuống cấp**, Recall ở mức INSPECT:
+
+| Kịch bản | Chỉ ML | Hybrid |
+|---|---|---|
+{stress}
+
+Luật dùng chính các cảm biến mà mô hình dùng, nên khi cảm biến lệch thì luật cũng lệch theo; trường hợp đó dựa vào giám sát drift.
+
+"""
+
+
 def render(card: dict, policy: dict, ev: dict) -> str:
     test = ev["test"]
     ml = test["ml"]
@@ -147,21 +181,21 @@ cận dưới của Recall là {_pct(ml['ci']['recall'][0])}, thấp hơn mục 
 
 ## 6. Giới hạn và rủi ro
 
-- **Hỏng do mòn dao TWF bị bỏ sót nhiều:** Recall chỉ {_pct(test['slices_failure_mode_ml']['TWF']['recall'])} trên {test['slices_failure_mode_ml']['TWF']['n']} ca. Luật đầy đủ bắt tốt hơn nhóm này, nên Rule Engine phải luôn chạy song song.
+- **Hỏng do mòn dao TWF bị bỏ sót nhiều:** Recall chỉ {_pct(test['slices_failure_mode_ml']['TWF']['recall'])} trên {test['slices_failure_mode_ml']['TWF']['n']} ca. Hybrid ở mục 7 bổ sung luật cửa sổ mòn dao ở mức WATCH.
 - **Mẫu nhỏ ở một số nhóm:** máy loại H chỉ có {test['slices_type_ml']['H']['failures']} ca hỏng trên test; con số Recall của nhóm này chưa đủ tin cậy.
 - **Ngưỡng không có biên an toàn:** ngưỡng cảnh báo trùng điểm của một ca hỏng trên validation; dữ liệu thay đổi nhẹ có thể làm mất ca đó.
 - **Dữ liệu mô phỏng:** AI4I 2020 không phải dữ liệu xưởng thật. Cần giám sát drift khi chạy thật và train lại theo quy tắc trong `docs/trien-khai-ml.md`.
 - **Sai đơn vị cảm biến** như mô-men tính bằng kNm vẫn qua được kiểm tra khoảng hợp lệ ở một số giá trị; việc phát hiện dựa vào giám sát drift.
 - **Giải thích là xấp xỉ:** thay từng đại lượng bằng trung vị của tập train rồi đo mức điểm giảm; chỉ nên dùng để gợi ý hướng kiểm tra.
 
-## 7. Triển khai
+{_hybrid_section(ev)}## 8. Triển khai
 
-- Dịch vụ FastAPI trong container `ml`, endpoint `/predict`, `/predict_batch`, `/validate`, `/health`.
+- Dịch vụ FastAPI trong container `ml`, endpoint `/predict` chỉ trả điểm, `/decide` trả mức cảnh báo hybrid, `/predict_batch`, `/validate`, `/health`.
 - Phiên bản chọn bằng biến `MODEL_VERSION`; phiên bản không hợp lệ thì dịch vụ không khởi động.
 - Server ngắt chờ sau 1.500 ms và chuyển sang Rule Engine khi ML lỗi, chậm hoặc lệch phiên bản với policy.
 - Latency, thông lượng, tài nguyên và quy trình rollback: xem `docs/trien-khai-ml.md` trong repo MaintAI.
 
-## 8. Truy vết
+## 9. Truy vết
 
 | Mục | Giá trị |
 |---|---|

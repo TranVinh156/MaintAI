@@ -43,6 +43,8 @@ class TestTrainOnSmallData:
     def test_writes_complete_loadable_artifacts(self, small_run):
         card, out, _s, _n = small_run
         assert registry.resolve(out, card["model_version"])[0] == out
+        hy = json.loads((out / "hybrid.json").read_text(encoding="utf-8"))
+        assert hy["derived_from"]["model_version"] == card["model_version"]
         rec = {"Type": "L", "Air temperature [K]": 298.1, "Process temperature [K]": 308.6,
                "Rotational speed [rpm]": 1551, "Torque [Nm]": 42.8, "Tool wear [min]": 0}
         res = predict(rec, models_dir=out)

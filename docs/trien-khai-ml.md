@@ -21,7 +21,7 @@ simulator / máy CNC ─▶ nginx ─▶ api (Server) ──HTTP /predict, timeo
 | **Inference không trạng thái** | Mỗi yêu cầu độc lập; chạy thêm container song song được khi cần |
 | **Image cài từ file khóa** | `requirements-serve.lock` ghim mọi thư viện; CI cài `requirements-test.lock` cùng phiên bản |
 
-Endpoint: `/predict` cho một bản ghi, kèm giải thích khi `explain=true`; `/predict_batch` cho tối đa 1.000 bản ghi, kết quả từng phần tử giống hệt `/predict`; `/validate`; `/health` báo phiên bản đang phục vụ và nguồn chọn phiên bản.
+Endpoint: `/predict` cho một bản ghi, chỉ trả điểm, kèm giải thích khi `explain=true`; `/decide` trả mức cảnh báo hybrid luật và ML, xem `ml/REPORT.md` mục 13; `/predict_batch` cho tối đa 1.000 bản ghi, kết quả từng phần tử giống hệt `/predict`; `/validate`; `/health` báo phiên bản đang phục vụ và nguồn chọn phiên bản.
 
 ## 2. Kho mô hình và chọn phiên bản
 

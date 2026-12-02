@@ -26,7 +26,7 @@ import joblib
 
 from . import registry
 from .data import engineer_features, validate_record
-from .policy import apply_policy
+from .policy import apply_policy, load_policy
 
 
 @lru_cache(maxsize=1)
@@ -100,6 +100,16 @@ def predict_many(records: list[dict], models_dir=None) -> list[dict]:
             "failure_type_scores": {k: round(float(v[row]), 6) for k, v in type_p.items()},
             "model_version": version,
         }
+    return out
+
+
+def decide_hybrid(record: dict, models_dir=None, policy=None, cfg=None) -> dict:
+    """Mức cảnh báo hybrid: điểm ML cộng luật vật lý làm lưới an toàn (bảng quyết định ở src/hybrid.py)."""
+    from . import hybrid
+    from .rules import rule_flags
+    out = predict(record, models_dir)
+    flags = rule_flags(record) if out["status"] == "OK" else None
+    out.update(hybrid.decide(out["risk_score"], flags, policy or load_policy(models_dir), cfg or hybrid.load(models_dir)))
     return out
 
 

@@ -1,0 +1,104 @@
+{
+  "realism": {
+    "psi_vs_ai4i_train": {
+      "Air temperature [K]": 0.0321,
+      "Process temperature [K]": 0.055,
+      "Rotational speed [rpm]": 0.0157,
+      "Torque [Nm]": 0.0009,
+      "Tool wear [min]": 0.0092
+    },
+    "type_share": {
+      "L": 0.6,
+      "M": 0.3,
+      "H": 0.1
+    },
+    "failures_per_10k": {
+      "Machine failure": 381.8,
+      "TWF": 51.2,
+      "HDF": 122.4,
+      "PWF": 93.9,
+      "OSF": 126.7,
+      "RNF": 11.0
+    },
+    "ai4i_failures_per_10k": {
+      "Machine failure": 339,
+      "TWF": 46,
+      "HDF": 115,
+      "PWF": 95,
+      "OSF": 98,
+      "RNF": 19
+    },
+    "risk_psi_vs_ai4i_test": 0.0179
+  },
+  "records": {
+    "n": 100000,
+    "failures": 3818,
+    "ml": {
+      "recall_inspect": 0.8819,
+      "precision_inspect": 0.5949,
+      "recall_ci": [
+        0.87,
+        0.8923
+      ],
+      "precision_ci": [
+        0.5828,
+        0.6069
+      ],
+      "recall_inspect_or_watch": 0.9374,
+      "watch_rate": 0.0588,
+      "recall_inspect_by_mode": {
+        "TWF": 0.3398,
+        "HDF": 0.9992,
+        "PWF": 0.9872,
+        "OSF": 1.0
+      }
+    },
+    "hybrid": {
+      "recall_inspect": 0.8853,
+      "precision_inspect": 0.5958,
+      "recall_ci": [
+        0.8736,
+        0.8952
+      ],
+      "precision_ci": [
+        0.5837,
+        0.6075
+      ],
+      "recall_inspect_or_watch": 0.9628,
+      "watch_rate": 0.0757,
+      "recall_inspect_by_mode": {
+        "TWF": 0.3398,
+        "HDF": 1.0,
+        "PWF": 1.0,
+        "OSF": 1.0
+      }
+    },
+    "hybrid_sources": {
+      "ML": 98294,
+      "RULE_TWF": 1693,
+      "RULE": 13
+    }
+  },
+  "tool_lives": {
+    "n_lives": 1175,
+    "mean_rows_per_life": 85.1,
+    "ml": {
+      "twf_lives": 512,
+      "warned_before_failure": 0.8711,
+      "warned_at_or_before_failure": 0.9277,
+      "median_lead_wear_min": 18.0,
+      "watch_rows_per_tool_life": 5.01,
+      "inspect_rows_per_tool_life": 4.82,
+      "tool_lives_with_any_watch": 0.9294
+    },
+    "hybrid": {
+      "twf_lives": 512,
+      "warned_before_failure": 0.8984,
+      "warned_at_or_before_failure": 0.9688,
+      "median_lead_wear_min": 19.0,
+      "watch_rows_per_tool_life": 6.45,
+      "inspect_rows_per_tool_life": 4.83,
+      "tool_lives_with_any_watch": 0.9626
+    }
+  }
+}

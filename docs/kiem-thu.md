@@ -78,7 +78,7 @@ Ngưỡng coverage dòng của unit và IT gộp lại nằm ở `coverage.line.
 - DB: `bash qa/run_all.sh db` (xem [qa/README.md](../qa/README.md)).
 - ML: `cd ml && pip install -r requirements-test.lock && python -m pytest tests`, khoảng 30 giây; thêm `-m "not slow"` để bỏ test train lại toàn bộ khi sửa nhanh, còn khoảng 13 giây. CI chạy ở job `ml-tests`: cài từ file khóa, lint `ruff check .`, pytest kèm coverage với ngưỡng 90% (thực tế 97%).
 - Báo cáo đánh giá: `cd ml && python -m src.evaluate [--split file_chia.csv]` ghi `reports/evaluation.json` và bảng đọc nhanh `reports/evaluation.md`. File chia là CSV hai cột `UDI, split` theo protocol chung; train phải dùng cùng file (`python -m src.train --split ...`), nếu không runner từ chối đánh giá.
-- Kiểm tra chính bộ test: `cd ml && python tools/mutation_drill.py` cấy 16 lỗi điển hình vào một bản sao của `ml/`; bộ test phải bắt được cả 16 (khoảng 2 phút, không chạy trong CI).
+- Kiểm tra chính bộ test: `cd ml && python tools/mutation_drill.py` cấy 18 lỗi điển hình vào một bản sao của `ml/`; bộ test phải bắt được cả 18 (khoảng 2 phút, không chạy trong CI).
 
 Test ML chia theo loại kiểm thử:
 
@@ -95,6 +95,7 @@ Test ML chia theo loại kiểm thử:
 | `test_drift_check.py` | Lệnh `python -m src.drift_check`: mã thoát 0, 1, 2 theo mức OK, WARN, ALERT để gắn với quy tắc train lại |
 | `test_registry.py` | **Chọn phiên bản khi triển khai** (`src/registry.py`): theo `MODEL_VERSION`, theo `registry.json`, cách bố trí cũ; phiên bản thiếu file, sai tên hoặc không tồn tại thì dịch vụ không khởi động; rollback chỉ là đổi con trỏ |
 | `test_train_fast.py` | Train trên khoảng 1.000 dòng trong khoảng 3 giây: code train chạy hết, artifact đủ và nạp được, policy hợp lệ; model card ghi commit và đủ phiên bản thư viện; seed nằm trong `model_version` |
+| `test_hybrid.py` | **Hybrid luật và ML** (`src/hybrid.py`): từng dòng của bảng quyết định; hàm cho một bản ghi và bản theo lô cho cùng kết quả; cổng TWF chọn trên validation; `hybrid.json` khớp mô hình và policy; mức INSPECT không kém ML; lưới an toàn khi mô hình hỏng; hợp đồng `/decide` |
 | `test_pipeline_runner.py` | **Lệnh `src.pipeline`**: chạy đủ 5 bước trên dữ liệu nhỏ, đóng gói vào kho tạm, `--promote` đổi registry; mỗi bước lỗi thì dừng đúng bước đó và không đổi kho; data contract của dữ liệu train; cổng chặn mô hình kém; đóng gói không ghi đè |
 | `test_environment.py` | File khóa `requirements-*.lock` thỏa `requirements-*.txt`, image và CI cùng phiên bản, scikit-learn khớp bản đã train |
 | `test_traceability.py` | Seed database khớp artifact đang phục vụ: phiên bản, mã băm mô hình và dữ liệu, model card, ngưỡng policy; lệch thì Server lặng lẽ chạy bằng luật |
