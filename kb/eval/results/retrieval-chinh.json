@@ -1,0 +1,764 @@
+{
+  "kb_version" : "chinh",
+  "documents" : [ "MAN-MILLING@1.0", "MAN-COOLANT@1.0", "MAN-SAFETY@2.0" ],
+  "retrieval_version" : "retrieval-v2",
+  "k" : 5,
+  "retrievable_chunks" : 15,
+  "evidence_threshold" : 0.15,
+  "metrics" : {
+    "viet-tay" : {
+      "positives" : 8,
+      "negatives" : 3,
+      "recall_at_1" : 0.383,
+      "recall_at_3" : 0.9,
+      "recall_at_k" : 0.925,
+      "recall_at_k_ci95" : [ 0.825, 1.0 ],
+      "hit_at_1" : 1.0,
+      "hit_at_k" : 1.0,
+      "mrr" : 1.0,
+      "enough_evidence" : 1.0,
+      "random_recall_at_k" : 0.333,
+      "random_hit_at_k" : 0.699,
+      "min_positive_coverage" : 0.203,
+      "negatives_rejected" : 0.333,
+      "max_negative_coverage" : 0.243
+    },
+    "canh-bao-thuc" : {
+      "positives" : 18,
+      "negatives" : 0,
+      "recall_at_1" : 0.404,
+      "recall_at_3" : 0.878,
+      "recall_at_k" : 0.967,
+      "recall_at_k_ci95" : [ 0.933, 1.0 ],
+      "hit_at_1" : 0.944,
+      "hit_at_k" : 1.0,
+      "mrr" : 0.972,
+      "enough_evidence" : 1.0,
+      "alerts" : 52,
+      "recall_at_k_weighted" : 0.954,
+      "random_recall_at_k" : 0.333,
+      "random_hit_at_k" : 0.647,
+      "min_positive_coverage" : 0.151
+    },
+    "cau-hoi" : {
+      "positives" : 43,
+      "negatives" : 6,
+      "recall_at_1" : 0.779,
+      "recall_at_3" : 0.953,
+      "recall_at_k" : 0.983,
+      "recall_at_k_ci95" : [ 0.953, 1.0 ],
+      "hit_at_1" : 0.86,
+      "hit_at_k" : 1.0,
+      "mrr" : 0.919,
+      "enough_evidence" : 0.953,
+      "random_recall_at_k" : 0.333,
+      "random_hit_at_k" : 0.395,
+      "min_positive_coverage" : 0.107,
+      "negatives_rejected" : 1.0,
+      "max_negative_coverage" : 0.145
+    }
+  },
+  "cases" : [ {
+    "set" : "viet-tay",
+    "id" : "TWF-mon-dao",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.575567
+  }, {
+    "set" : "viet-tay",
+    "id" : "TWF-mon-dao-momen",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Mô-men xoắn",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.41053
+  }, {
+    "set" : "viet-tay",
+    "id" : "HDF-tan-nhiet",
+    "query" : "tản nhiệt quá nhiệt làm mát dung dịch làm mát dầu cắt nhiệt tốc độ quay Chênh lệch nhiệt độ Tốc độ quay Nhiệt độ quy trình",
+    "relevant" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 0.8,
+    "top_coverage" : 0.202892
+  }, {
+    "set" : "viet-tay",
+    "id" : "HDF-nhiet-do",
+    "query" : "tản nhiệt quá nhiệt làm mát dung dịch làm mát dầu cắt nhiệt tốc độ quay Nhiệt độ quy trình Nhiệt độ khí",
+    "relevant" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 0.6,
+    "top_coverage" : 0.234209
+  }, {
+    "set" : "viet-tay",
+    "id" : "PWF-cong-suat",
+    "query" : "công suất máy quay dao tốc độ dây đai puly nguồn điện Công suất Mô-men xoắn Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.230307
+  }, {
+    "set" : "viet-tay",
+    "id" : "PWF-toc-do",
+    "query" : "công suất máy quay dao tốc độ dây đai puly nguồn điện Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.332846
+  }, {
+    "set" : "viet-tay",
+    "id" : "OSF-qua-tai",
+    "query" : "quá tải lực cắt lượng chạy dao chiều sâu cắt mòn dao rung Ứng suất tích luỹ Độ mòn dụng cụ Mô-men xoắn",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.220891
+  }, {
+    "set" : "viet-tay",
+    "id" : "OSF-momen",
+    "query" : "quá tải lực cắt lượng chạy dao chiều sâu cắt mòn dao rung Mô-men xoắn",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.303222
+  }, {
+    "set" : "viet-tay",
+    "id" : "AM-thuy-luc",
+    "query" : "Áp suất dầu thủy lực Rò rỉ bơm thủy lực",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S5", "MAN-COOLANT@1.0#S2" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.075565
+  }, {
+    "set" : "viet-tay",
+    "id" : "AM-dieu-khien",
+    "query" : "Lỗi bộ điều khiển số Cảm biến vị trí bàn máy",
+    "relevant" : [ ],
+    "top" : [ "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.15806
+  }, {
+    "set" : "viet-tay",
+    "id" : "AM-khi-nen",
+    "query" : "Áp suất khí nén Van điện từ",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S7", "MAN-COOLANT@1.0#S5", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.243062
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-HDF-01",
+    "query" : "tản nhiệt quá nhiệt làm mát dung dịch làm mát dầu cắt nhiệt tốc độ quay Nhiệt độ khí Tốc độ quay Mô-men xoắn",
+    "relevant" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 0.8,
+    "top_coverage" : 0.209266
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-HDF-02",
+    "query" : "tản nhiệt quá nhiệt làm mát dung dịch làm mát dầu cắt nhiệt tốc độ quay Nhiệt độ khí Mô-men xoắn Độ mòn dụng cụ",
+    "relevant" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 0.8,
+    "top_coverage" : 0.151101
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-HDF-03",
+    "query" : "tản nhiệt quá nhiệt làm mát dung dịch làm mát dầu cắt nhiệt tốc độ quay Nhiệt độ khí Mô-men xoắn Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 0.8,
+    "top_coverage" : 0.209266
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-OSF-01",
+    "query" : "quá tải lực cắt lượng chạy dao chiều sâu cắt mòn dao rung Độ mòn dụng cụ Mô-men xoắn Nhiệt độ khí",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.229866
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-OSF-02",
+    "query" : "quá tải lực cắt lượng chạy dao chiều sâu cắt mòn dao rung Độ mòn dụng cụ Mô-men xoắn Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.271613
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-PWF-01",
+    "query" : "công suất máy quay dao tốc độ dây đai puly nguồn điện Mô-men xoắn Tốc độ quay Nhiệt độ khí",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.200552
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-PWF-02",
+    "query" : "công suất máy quay dao tốc độ dây đai puly nguồn điện Mô-men xoắn Tốc độ quay Nhiệt độ quy trình",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.189603
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-PWF-03",
+    "query" : "công suất máy quay dao tốc độ dây đai puly nguồn điện Độ mòn dụng cụ Mô-men xoắn Nhiệt độ khí",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S4" ],
+    "first_relevant_rank" : 2,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.189336
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-PWF-04",
+    "query" : "công suất máy quay dao tốc độ dây đai puly nguồn điện Mô-men xoắn Độ mòn dụng cụ Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S4" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.193731
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-01",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Nhiệt độ khí Mô-men xoắn",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.360765
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-02",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Nhiệt độ khí Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.448474
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-03",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Nhiệt độ khí Tốc độ quay Mô-men xoắn",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.382049
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-04",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Mô-men xoắn Nhiệt độ khí",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.360765
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-05",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Nhiệt độ khí Nhiệt độ quy trình",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.385828
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-06",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Tốc độ quay Nhiệt độ quy trình",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.419955
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-07",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Mô-men xoắn Tốc độ quay",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S8" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.395826
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-08",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Độ mòn dụng cụ Tốc độ quay Nhiệt độ khí",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.448474
+  }, {
+    "set" : "canh-bao-thuc",
+    "id" : "thuc-TWF-09",
+    "query" : "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao Nhiệt độ khí Tốc độ quay Độ mòn dụng cụ",
+    "relevant" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.448474
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q01-dao-cun",
+    "query" : "Dao phay bị cùn thì xử lý thế nào?",
+    "relevant" : [ "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.164893
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q02-cat-dao",
+    "query" : "Bảo quản dao phay thế nào trước khi cất vào kho?",
+    "relevant" : [ "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3", "MAN-SAFETY@2.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.357419
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q03-mon-nhanh",
+    "query" : "Vì sao dao mòn nhanh khi chạy tốc độ cao?",
+    "relevant" : [ "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.440936
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q04-het-tuoi-tho",
+    "query" : "Dụng cụ cắt sắp hết tuổi thọ thì nên làm gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S2", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.303511
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q05-toc-do-vat-lieu-dao",
+    "query" : "Chọn tốc độ quay cho dao thép gió và dao gắn mảnh cacbua thế nào?",
+    "relevant" : [ "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S9" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.465053
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q06-tho-tinh",
+    "query" : "Cắt thô và cắt tinh nên chỉnh tốc độ và lượng ăn dao khác nhau ra sao?",
+    "relevant" : [ "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S4", "MAN-COOLANT@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.288794
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q07-tang-toc-dau-cat",
+    "query" : "Có tưới dầu cắt thì tăng tốc độ dao được bao nhiêu?",
+    "relevant" : [ "MAN-MILLING@1.0#S2" ],
+    "top" : [ "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S8" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.220681
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q08-luc-cat",
+    "query" : "Lực cắt lên phôi và dao phụ thuộc vào những yếu tố nào?",
+    "relevant" : [ "MAN-MILLING@1.0#S3" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.339581
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q09-qua-tai-cat-sau",
+    "query" : "Máy bị quá tải công suất khi cắt sâu thì phải làm gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S3" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.241183
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q10-dao-ngon-nho",
+    "query" : "Dùng dao phay ngón đường kính nhỏ có nên cắt sâu không?",
+    "relevant" : [ "MAN-MILLING@1.0#S3" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.717138
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q11-cong-suat-vuot",
+    "query" : "Công suất trục chính vượt giới hạn thì kiểm tra những gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S8", "MAN-SAFETY@2.0#S3", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 0.5,
+    "top_coverage" : 0.191755
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q12-momen-lon",
+    "query" : "Máy báo quá tải do mô-men xoắn lớn kéo dài thì xử lý ra sao?",
+    "relevant" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S3", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S4" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.148241
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q13-rung-keu",
+    "query" : "Máy phay rung mạnh và kêu khi đang cắt, nguyên nhân là gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S4" ],
+    "top" : [ "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.218817
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q14-tieng-rit",
+    "query" : "Nghe tiếng rít khi phay là dấu hiệu của chuyện gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S4" ],
+    "top" : [ "MAN-MILLING@1.0#S4", "MAN-COOLANT@1.0#S4", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.222256
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q15-banh-rang-mon",
+    "query" : "Bánh răng trong máy bị mòn có gây rung không?",
+    "relevant" : [ "MAN-MILLING@1.0#S4" ],
+    "top" : [ "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S6", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.538291
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q16-thay-dao-dut-tay",
+    "query" : "Lắp hoặc tháo dao phay thế nào để không bị đứt tay?",
+    "relevant" : [ "MAN-MILLING@1.0#S5" ],
+    "top" : [ "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.443294
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q17-do-khi-chay",
+    "query" : "Có được đo phôi khi máy đang chạy không?",
+    "relevant" : [ "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S6" ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.599589
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q18-phoi-dai",
+    "query" : "Phoi dài quấn quanh dao thì lấy ra bằng cách nào?",
+    "relevant" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5" ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S5", "MAN-COOLANT@1.0#S3", "MAN-COOLANT@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.160853
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q19-tam-che",
+    "query" : "Có được tháo tấm che dây đai và puly khi chạy máy không?",
+    "relevant" : [ "MAN-MILLING@1.0#S6" ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.479428
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q20-tra-dau-khi-chay",
+    "query" : "Có được tra dầu mỡ cho máy khi máy đang chạy không?",
+    "relevant" : [ "MAN-MILLING@1.0#S6" ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S8", "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S7" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.564969
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q21-sung-khi-nen",
+    "query" : "Dùng súng khí nén thổi phoi trên máy có được không?",
+    "relevant" : [ "MAN-MILLING@1.0#S6" ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S9" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.235461
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q22-dau-tran-san",
+    "query" : "Dầu và dung dịch cắt tràn ra sàn xưởng thì phải làm gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5" ],
+    "top" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S4", "MAN-MILLING@1.0#S5" ],
+    "first_relevant_rank" : 2,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.106871
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q23-ngat-dien",
+    "query" : "Có phải ngắt điện trước khi sửa máy phay không?",
+    "relevant" : [ "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.332952
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q24-chuyen-day-dai",
+    "query" : "Đổi tốc độ bằng cách chuyển dây đai cần lưu ý gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S7" ],
+    "top" : [ "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S1", "MAN-COOLANT@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.354027
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q25-truoc-khi-ga",
+    "query" : "Cần chuẩn bị gì trước khi gá phôi lên bàn máy?",
+    "relevant" : [ "MAN-MILLING@1.0#S8" ],
+    "top" : [ "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-SAFETY@2.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.464864
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q26-doi-luong-an-dao",
+    "query" : "Có được đổi lượng ăn dao khi máy đang chạy không?",
+    "relevant" : [ "MAN-MILLING@1.0#S8" ],
+    "top" : [ "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S7" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.360525
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q27-kep-phoi",
+    "query" : "Kẹp phôi thế nào để phôi không bị bật khi cắt?",
+    "relevant" : [ "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3" ],
+    "top" : [ "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.364949
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q28-dung-dich-cat-tinh",
+    "query" : "Nên dùng loại dung dịch làm mát nào khi cắt tinh?",
+    "relevant" : [ "MAN-MILLING@1.0#S9" ],
+    "top" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S3", "MAN-MILLING@1.0#S2", "MAN-COOLANT@1.0#S2" ],
+    "first_relevant_rank" : 2,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.358739
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q29-gang-kho",
+    "query" : "Gia công gang có cần tưới dung dịch làm mát không?",
+    "relevant" : [ "MAN-MILLING@1.0#S9" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S1", "MAN-COOLANT@1.0#S4" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.390941
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q30-dan-dau-cat",
+    "query" : "Đưa dầu cắt tới chỗ dao ăn vào phôi bằng cách nào?",
+    "relevant" : [ "MAN-MILLING@1.0#S9" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.277248
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q31-tac-dung-dung-dich",
+    "query" : "Dung dịch làm mát có tác dụng gì?",
+    "relevant" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9" ],
+    "top" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S3", "MAN-COOLANT@1.0#S4", "MAN-COOLANT@1.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.364713
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q32-tan-nhiet-kem",
+    "query" : "Máy báo nguy cơ hỏng do tản nhiệt kém, cần kiểm tra những gì?",
+    "relevant" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1" ],
+    "top" : [ "MAN-SAFETY@2.0#S3", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S8" ],
+    "first_relevant_rank" : 2,
+    "recall_at_k" : 0.75,
+    "top_coverage" : 0.154594
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q33-muc-be",
+    "query" : "Bao lâu thì phải kiểm tra mức dung dịch trong bể?",
+    "relevant" : [ "MAN-COOLANT@1.0#S2" ],
+    "top" : [ "MAN-COOLANT@1.0#S2", "MAN-COOLANT@1.0#S4", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S9", "MAN-SAFETY@2.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.49441
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q34-qua-dac",
+    "query" : "Dung dịch làm mát bị đặc quá thì pha lại thế nào?",
+    "relevant" : [ "MAN-COOLANT@1.0#S2" ],
+    "top" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S2", "MAN-COOLANT@1.0#S3", "MAN-COOLANT@1.0#S4" ],
+    "first_relevant_rank" : 3,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.172052
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q35-dau-lan",
+    "query" : "Dầu lẫn nổi trên mặt bể dung dịch làm mát thì xử lý ra sao?",
+    "relevant" : [ "MAN-COOLANT@1.0#S3" ],
+    "top" : [ "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S3", "MAN-COOLANT@1.0#S4", "MAN-COOLANT@1.0#S2" ],
+    "first_relevant_rank" : 3,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.154879
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q36-nuoc-pha",
+    "query" : "Nên dùng nước gì để pha dung dịch làm mát?",
+    "relevant" : [ "MAN-COOLANT@1.0#S3" ],
+    "top" : [ "MAN-COOLANT@1.0#S3", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-COOLANT@1.0#S4" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.357185
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q37-mui-hoi",
+    "query" : "Dung dịch làm mát có mùi hôi là bị làm sao?",
+    "relevant" : [ "MAN-COOLANT@1.0#S4" ],
+    "top" : [ "MAN-COOLANT@1.0#S4", "MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S3", "MAN-COOLANT@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.319862
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q38-doi-mau",
+    "query" : "Dung dịch chuyển sang màu đen hoặc nâu thì còn dùng được không?",
+    "relevant" : [ "MAN-COOLANT@1.0#S4" ],
+    "top" : [ "MAN-COOLANT@1.0#S4", "MAN-COOLANT@1.0#S3", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S5" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.418984
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q39-khi-nao-thay",
+    "query" : "Khi nào phải thay toàn bộ dung dịch làm mát?",
+    "relevant" : [ "MAN-COOLANT@1.0#S5", "MAN-COOLANT@1.0#S4" ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S6", "MAN-COOLANT@1.0#S4" ],
+    "first_relevant_rank" : 3,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.314943
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q40-nap-moi",
+    "query" : "Trước khi nạp dung dịch mới phải làm gì với hệ thống cấp dung dịch?",
+    "relevant" : [ "MAN-COOLANT@1.0#S5" ],
+    "top" : [ "MAN-COOLANT@1.0#S5", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S3", "MAN-SAFETY@2.0#S3" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.424763
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q41-vi-khuan",
+    "query" : "Làm sao diệt vi khuẩn và nấm trong hệ thống dung dịch làm mát?",
+    "relevant" : [ "MAN-COOLANT@1.0#S5", "MAN-COOLANT@1.0#S3" ],
+    "top" : [ "MAN-COOLANT@1.0#S3", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.447017
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q42-chay-lai",
+    "query" : "Bảo trì xong, cần kiểm tra gì trước khi cho máy chạy lại?",
+    "relevant" : [ "MAN-SAFETY@2.0#S3" ],
+    "top" : [ "MAN-SAFETY@2.0#S3", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.448232
+  }, {
+    "set" : "cau-hoi",
+    "id" : "Q43-go-khoa",
+    "query" : "Ai được gỡ khóa và thẻ sau khi sửa xong?",
+    "relevant" : [ "MAN-SAFETY@2.0#S3" ],
+    "top" : [ "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S7", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : 1,
+    "recall_at_k" : 1.0,
+    "top_coverage" : 0.302067
+  }, {
+    "set" : "cau-hoi",
+    "id" : "QA1-vong-bi",
+    "query" : "Thay vòng bi trục chính bị kêu như thế nào?",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S5", "MAN-MILLING@1.0#S5", "MAN-SAFETY@2.0#S3" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.145002
+  }, {
+    "set" : "cau-hoi",
+    "id" : "QA2-thuy-luc",
+    "query" : "Áp suất dầu thủy lực của mâm cặp bị tụt thì kiểm tra gì?",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S8", "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.130806
+  }, {
+    "set" : "cau-hoi",
+    "id" : "QA3-tham-so-cnc",
+    "query" : "Cài lại tham số bộ điều khiển CNC sau khi mất điện đột ngột",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S7", "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S1" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.053928
+  }, {
+    "set" : "cau-hoi",
+    "id" : "QA4-hieu-chuan",
+    "query" : "Hiệu chuẩn cảm biến nhiệt độ trên máy như thế nào?",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S9", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S7", "MAN-COOLANT@1.0#S4" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.104228
+  }, {
+    "set" : "cau-hoi",
+    "id" : "QA5-may-nen-khi",
+    "query" : "Chu kỳ bảo dưỡng máy nén khí của xưởng là bao lâu?",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S3" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.108878
+  }, {
+    "set" : "cau-hoi",
+    "id" : "QA6-servo",
+    "query" : "Động cơ servo trục X báo lỗi quá dòng thì xử lý thế nào?",
+    "relevant" : [ ],
+    "top" : [ "MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1", "MAN-SAFETY@2.0#S3", "MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S6" ],
+    "first_relevant_rank" : null,
+    "recall_at_k" : null,
+    "top_coverage" : 0.067103
+  } ]
+}

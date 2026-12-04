@@ -9,6 +9,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = PROJECT_DIR / "data" / "ai4i2020.csv"
+DATASETS_PATH = PROJECT_DIR / "data" / "datasets.json"   # sổ đăng ký dataset (src/datasets.py)
 MODELS_DIR = PROJECT_DIR / "models"     # kho có phiên bản: models/<model_version>/ và models/registry.json
 REPORTS_DIR = PROJECT_DIR / "reports"   # báo cáo của phiên bản đang dùng
 RUNS_DIR = PROJECT_DIR / "runs"         # mỗi lần chạy pipeline: nhật ký và ứng viên chưa qua cổng

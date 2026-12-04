@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "versions": [
+    {
+      "name": "chinh",
+      "description": "KB từ nguồn công khai (kb/SOURCES.md): vận hành và chăm sóc máy phay theo TC 9-524, quản lý dung dịch gia công kim loại theo OSHA, LOTO và PPE theo OSHA 29 CFR 1910.147 và TC 9-524",
+      "documents": [
+        "MAN-MILLING@1.0",
+        "MAN-COOLANT@1.0",
+        "MAN-SAFETY@2.0"
+      ],
+      "evidence_threshold": 0.15,
+      "seed": "db/seed/demo_data.sql",
+      "activate": "always",
+      "threshold_note": "Hiệu chỉnh 2026-12-02 bằng KbRetrievalEvalTest (kb/eval/retrieval.json) với retrieval-v2. Lần đo đầu (trước khi thêm MAN-MILLING S8, S9): độ phủ ca dương thấp nhất 0,169 (HDF), ngưỡng lấy khoảng 90% số đó. Sau khi thêm hai mục: 8/8 ca dương có đoạn đúng đứng đầu, thấp nhất 0,203; ca âm thủy lực và điều khiển dưới ngưỡng; ca âm khí nén (0,243) lọt vì sổ tay có nhắc khí nén và nguồn điện (giới hạn đã biết của đo độ phủ thuật ngữ)."
+    }
+  ]
+}

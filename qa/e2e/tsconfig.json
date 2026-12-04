@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["playwright.config.ts", "playwright.demo.config.ts", "global-setup.ts", "support", "tests", "demo"]
+  "include": ["playwright.config.ts", "playwright.demo.config.ts", "playwright.perf.config.ts", "global-setup.ts", "support", "tests", "demo", "perf"]
 }

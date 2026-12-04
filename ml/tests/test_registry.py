@@ -1,7 +1,8 @@
 """Chọn phiên bản mô hình khi triển khai và rollback (Ch. 10, Ch. 24), xem src/registry.py.
 
 Kho giả dựng trong thư mục tạm từ artifact thật: một phiên bản "mới" và một phiên bản "cũ" chỉ khác
-tên phiên bản trong model_card. Đủ để kiểm việc chọn thư mục mà không phải train lại.
+tên phiên bản trong model_card, mỗi phiên bản được niêm phong như pipeline làm. Đủ để kiểm việc chọn thư mục
+và kiểm niêm phong khi khởi động mà không phải train lại.
 """
 import json
 import shutil
@@ -10,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import serve
-from src import config, predict, registry
+from src import config, manifest, predict, registry
 
 OLD, NEW = "maintai-ml-0000000a", "maintai-ml-0000000b"
 
@@ -22,6 +23,7 @@ def _copy_version(src, dst, version):
     card = json.loads((dst / "model_card.json").read_text(encoding="utf-8"))
     card["model_version"] = version
     (dst / "model_card.json").write_text(json.dumps(card), encoding="utf-8")
+    manifest.seal(dst)
 
 
 @pytest.fixture
@@ -116,6 +118,8 @@ class TestServiceStartup:
         policy = json.loads((store / OLD / "policy.json").read_text(encoding="utf-8"))
         policy["policy_version"] = "maintai-policy-0000000a"
         (store / OLD / "policy.json").write_text(json.dumps(policy), encoding="utf-8")
+        (store / OLD / manifest.MANIFEST_FILE).unlink()   # đổi policy là ra gói khác: niêm phong lại
+        manifest.seal(store / OLD)
         from src.policy import load_policy
         assert load_policy()["policy_version"] == "maintai-policy-0000000a"
 
@@ -123,6 +127,36 @@ class TestServiceStartup:
         monkeypatch.setenv(registry.ENV_VAR, "maintai-ml-deadbeef")
         with pytest.raises(registry.ModelVersionError), TestClient(serve.app):
             pass
+
+    def test_health_reports_manifest_of_served_version(self, store, monkeypatch, fresh_cache):
+        monkeypatch.setattr(config, "MODELS_DIR", store)
+        monkeypatch.setenv(registry.ENV_VAR, OLD)
+        with TestClient(serve.app) as c:
+            health = c.get("/health").json()
+        assert health["manifest_sha256"] == manifest.manifest_sha256(store / OLD)
+
+    @pytest.mark.parametrize("tamper", ["sửa pickle", "thêm file", "xóa manifest"])
+    def test_tampered_version_refuses_to_start(self, tamper, store, monkeypatch, fresh_cache):
+        """Phiên bản bị sửa sau khi niêm phong thì không được nạp: pickle lạ, file thêm sau (như hybrid.json
+        của b0f0d488 ngày 29/11) hay thư mục chưa niêm phong."""
+        d = store / OLD
+        if tamper == "sửa pickle":
+            with (d / "binary_model.joblib").open("ab") as f:
+                f.write(b"x")
+        elif tamper == "thêm file":
+            (d / "hybrid.json").write_text("{}", encoding="utf-8")
+        else:
+            (d / manifest.MANIFEST_FILE).unlink()
+        monkeypatch.setattr(config, "MODELS_DIR", store)
+        monkeypatch.setenv(registry.ENV_VAR, OLD)
+        with pytest.raises(registry.ModelVersionError, match="niêm phong"), TestClient(serve.app):
+            pass
+
+    def test_other_sklearn_refuses_to_load(self, store, monkeypatch):
+        import sklearn
+        monkeypatch.setattr(sklearn, "__version__", "0.0.1")
+        with pytest.raises(registry.ModelVersionError, match="scikit-learn"):
+            registry.verify(store / OLD)
 
 
 def test_reports_dir_is_report_of_current_version(evaluation):

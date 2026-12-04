@@ -31,8 +31,9 @@ public class MlClient {
 
     public record Explanation(String feature, double value, double contribution) {}
 
+    /** contractVersion: data contract mà ML đã dùng để nhận bản ghi; null khi ML cũ không gửi (coi như lệch). */
     public record Result(String status, Double riskScore, Map<String, Double> failureTypeScores, String modelVersion,
-                         List<Explanation> explanations, List<String> errors, double latencyMs) {
+                         String contractVersion, List<Explanation> explanations, List<String> errors, double latencyMs) {
         public boolean ok() {
             return "OK".equals(status);
         }
@@ -77,7 +78,8 @@ public class MlClient {
             n.path("errors").forEach(e -> errors.add(e.asText()));
             JsonNode risk = n.get("risk_score");
             return new Result(n.path("status").asText(), risk == null || risk.isNull() ? null : risk.asDouble(), scores,
-                    n.path("model_version").asText(null), ex, errors, (System.nanoTime() - t0) / 1e6);
+                    n.path("model_version").asText(null), n.path("contract_version").asText(null), ex, errors,
+                    (System.nanoTime() - t0) / 1e6);
         } catch (MlUnavailable e) {
             throw e;
         } catch (InterruptedException e) {

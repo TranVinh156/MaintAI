@@ -38,7 +38,8 @@ def test_sql_constraint_suite_passes(pg):
 def test_seed_is_idempotent(pg):
     tables = ["roles", "areas", "machines", "users", "failure_types", "alert_status_transitions",
               "alert_transition_roles", "kb_documents", "kb_chunks", "checklist_template_items",
-              "model_versions", "policy_versions"]
+              "model_versions", "policy_versions", "decision_versions", "model_stage_events",
+              "kb_versions", "kb_version_documents", "kb_chunk_key_points"]
     count_sql = " UNION ALL ".join(f"SELECT '{t}', count(*) FROM {t}" for t in tables)
     with pg.connect() as c:
         before = dict(c.execute(count_sql).fetchall())

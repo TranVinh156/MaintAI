@@ -67,6 +67,20 @@ describe('API session', () => {
     expect(await screen.findByText('CB-0101', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
+  it('shows a new alert from the hot path without waiting for the refresh debounce', async () => {
+    let current = [alert('CB-0100')];
+    supervisorApi(() => current);
+    const { user } = renderApp();
+    await login(user);
+    await user.click(await screen.findByRole('button', { name: /^Cảnh báo/ }));
+    await screen.findByText('CB-0100');
+
+    current = [alert('CB-0102'), alert('CB-0100')];
+    FakeEventSource.emit('reading.ingested', { machineId: 'CNCA0004', alertId: 'CB-0102', alertIsNew: true });
+    // < REFRESH_DEBOUNCE_MS (800 ms): chỉ qua được khi FE tải lại ngay, không chờ gom sự kiện
+    expect(await screen.findByText('CB-0102', {}, { timeout: 500 })).toBeInTheDocument();
+  });
+
   it('shows a banner when operational data fails to load', async () => {
     supervisorApi(() => []);
     server.use(http.get(`${API}/api/machines`, () => HttpResponse.json({ detail: 'Lỗi cơ sở dữ liệu.' }, { status: 500 })));

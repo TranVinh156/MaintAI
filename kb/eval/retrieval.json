@@ -1,0 +1,121 @@
+{
+  "format": 2,
+  "description": "Bộ ca đánh giá truy xuất (Recall@k, Chủ đề 3: 'Retrieval quality'). Ba nhóm: 'viet-tay' là truy vấn của worker (loại hỏng + yếu tố rủi ro) do người viết chọn; 'canh-bao-thuc' là mọi tổ hợp loại hỏng + yếu tố rủi ro xuất hiện trong cảnh báo thật; 'cau-hoi' là câu hỏi tự nhiên của kỹ thuật viên, chạy thẳng qua Retrieval.search. Nhãn được viết theo nội dung sổ tay trước khi chạy truy xuất, không theo kết quả truy xuất. Đoạn an toàn (An toàn: có) không tham gia truy xuất vì luôn được chèn nguyên văn vào brief, nên không bao giờ là nhãn. Ca âm (relevant rỗng) là câu KB không trả lời được. must_reject = true: đoạn đầu phải dưới ngưỡng bằng chứng; must_reject = false là giới hạn đã biết, test chỉ in ra.",
+  "k": 5,
+  "relevant_by_failure_type": {
+    "TWF": {
+      "relevant": ["MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2"],
+      "why": "Hỏng do mòn dao: chăm sóc dao, dao cùn đánh dấu chờ mài (S1); tốc độ theo độ sắc của dao (S2)."
+    },
+    "HDF": {
+      "relevant": ["MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1", "MAN-MILLING@1.0#S2"],
+      "why": "Hỏng do tản nhiệt: dầu cắt và dung dịch làm mát (MILLING S9, COOLANT S1), mức và nồng độ bể (COOLANT S2), quá nhiệt do tốc độ và dao cùn (MILLING S1, S2)."
+    },
+    "PWF": {
+      "relevant": ["MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S7"],
+      "why": "Hỏng do công suất: giới hạn công suất quay dao (S3); ngắt nguồn khi điều chỉnh, đổi tốc độ bằng dây đai (S7)."
+    },
+    "OSF": {
+      "relevant": ["MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S4", "MAN-MILLING@1.0#S1"],
+      "why": "Hỏng do quá tải: lực cắt theo lượng chạy dao và chiều sâu cắt (S3), rung (S4), dao cùn (S1)."
+    }
+  },
+  "floors": {
+    "viet-tay": { "recall_at_k": 0.9 },
+    "canh-bao-thuc": { "recall_at_k": 0.9 },
+    "cau-hoi": { "recall_at_k": 0.95, "hit_at_k": 0.95 }
+  },
+  "floors_note": "Mức sàn chống tụt chất lượng khi đổi Retrieval, sổ tay hay bộ ca, đặt ở hoặc dưới cận dưới KTC 95% của lần đo 2026-12-02 (kb/eval/results). Chỉ nâng, không hạ.",
+  "sources": {
+    "canh-bao-thuc": "52 cảnh báo FAILURE_RISK trên stack dev ngày 2026-12-02 (simulator phát lại AI4I, model đang phục vụ): truy vấn đúng như OutboxWorker dựng, yếu tố rủi ro theo thứ tự hạng của prediction_explanations. count là số cảnh báo có tổ hợp đó."
+  },
+  "cases": [
+    { "id": "TWF-mon-dao", "set": "viet-tay", "failure_type": "TWF", "causes": ["Độ mòn dụng cụ"] },
+    { "id": "TWF-mon-dao-momen", "set": "viet-tay", "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Mô-men xoắn"] },
+    { "id": "HDF-tan-nhiet", "set": "viet-tay", "failure_type": "HDF", "causes": ["Chênh lệch nhiệt độ", "Tốc độ quay", "Nhiệt độ quy trình"] },
+    { "id": "HDF-nhiet-do", "set": "viet-tay", "failure_type": "HDF", "causes": ["Nhiệt độ quy trình", "Nhiệt độ khí"] },
+    { "id": "PWF-cong-suat", "set": "viet-tay", "failure_type": "PWF", "causes": ["Công suất", "Mô-men xoắn", "Tốc độ quay"] },
+    { "id": "PWF-toc-do", "set": "viet-tay", "failure_type": "PWF", "causes": ["Tốc độ quay"] },
+    { "id": "OSF-qua-tai", "set": "viet-tay", "failure_type": "OSF", "causes": ["Ứng suất tích luỹ", "Độ mòn dụng cụ", "Mô-men xoắn"] },
+    { "id": "OSF-momen", "set": "viet-tay", "failure_type": "OSF", "causes": ["Mô-men xoắn"] },
+    { "id": "AM-thuy-luc", "set": "viet-tay", "failure_type": "", "causes": ["Áp suất dầu thủy lực", "Rò rỉ bơm thủy lực"], "relevant": [], "must_reject": true },
+    {
+      "id": "AM-dieu-khien", "set": "viet-tay", "failure_type": "", "causes": ["Lỗi bộ điều khiển số", "Cảm biến vị trí bàn máy"], "relevant": [], "must_reject": false,
+      "note": "Độ phủ 0,148, sát ngưỡng 0,15: từ 'điều khiển', 'vị trí' xuất hiện rải rác trong sổ tay. Cảnh báo thật luôn có loại hỏng nên ít gặp truy vấn chỉ có yếu tố rủi ro."
+    },
+    {
+      "id": "AM-khi-nen", "set": "viet-tay", "failure_type": "", "causes": ["Áp suất khí nén", "Van điện từ"], "relevant": [], "must_reject": false,
+      "note": "Độ phủ 0,240: MAN-MILLING S6 có câu về khí nén và S7 về nguồn điện, nên khớp một phần dù không trả lời câu hỏi về van khí nén."
+    },
+
+    { "id": "thuc-HDF-01", "set": "canh-bao-thuc", "count": 7, "failure_type": "HDF", "causes": ["Nhiệt độ khí", "Tốc độ quay", "Mô-men xoắn"] },
+    { "id": "thuc-HDF-02", "set": "canh-bao-thuc", "count": 3, "failure_type": "HDF", "causes": ["Nhiệt độ khí", "Mô-men xoắn", "Độ mòn dụng cụ"] },
+    { "id": "thuc-HDF-03", "set": "canh-bao-thuc", "count": 2, "failure_type": "HDF", "causes": ["Nhiệt độ khí", "Mô-men xoắn", "Tốc độ quay"] },
+    { "id": "thuc-OSF-01", "set": "canh-bao-thuc", "count": 1, "failure_type": "OSF", "causes": ["Độ mòn dụng cụ", "Mô-men xoắn", "Nhiệt độ khí"] },
+    { "id": "thuc-OSF-02", "set": "canh-bao-thuc", "count": 1, "failure_type": "OSF", "causes": ["Độ mòn dụng cụ", "Mô-men xoắn", "Tốc độ quay"] },
+    { "id": "thuc-PWF-01", "set": "canh-bao-thuc", "count": 4, "failure_type": "PWF", "causes": ["Mô-men xoắn", "Tốc độ quay", "Nhiệt độ khí"] },
+    { "id": "thuc-PWF-02", "set": "canh-bao-thuc", "count": 3, "failure_type": "PWF", "causes": ["Mô-men xoắn", "Tốc độ quay", "Nhiệt độ quy trình"] },
+    { "id": "thuc-PWF-03", "set": "canh-bao-thuc", "count": 1, "failure_type": "PWF", "causes": ["Độ mòn dụng cụ", "Mô-men xoắn", "Nhiệt độ khí"] },
+    { "id": "thuc-PWF-04", "set": "canh-bao-thuc", "count": 1, "failure_type": "PWF", "causes": ["Mô-men xoắn", "Độ mòn dụng cụ", "Tốc độ quay"] },
+    { "id": "thuc-TWF-01", "set": "canh-bao-thuc", "count": 9, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Nhiệt độ khí", "Mô-men xoắn"] },
+    { "id": "thuc-TWF-02", "set": "canh-bao-thuc", "count": 5, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Nhiệt độ khí", "Tốc độ quay"] },
+    { "id": "thuc-TWF-03", "set": "canh-bao-thuc", "count": 3, "failure_type": "TWF", "causes": ["Nhiệt độ khí", "Tốc độ quay", "Mô-men xoắn"] },
+    { "id": "thuc-TWF-04", "set": "canh-bao-thuc", "count": 3, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Mô-men xoắn", "Nhiệt độ khí"] },
+    { "id": "thuc-TWF-05", "set": "canh-bao-thuc", "count": 3, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Nhiệt độ khí", "Nhiệt độ quy trình"] },
+    { "id": "thuc-TWF-06", "set": "canh-bao-thuc", "count": 2, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Tốc độ quay", "Nhiệt độ quy trình"] },
+    { "id": "thuc-TWF-07", "set": "canh-bao-thuc", "count": 2, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Mô-men xoắn", "Tốc độ quay"] },
+    { "id": "thuc-TWF-08", "set": "canh-bao-thuc", "count": 1, "failure_type": "TWF", "causes": ["Độ mòn dụng cụ", "Tốc độ quay", "Nhiệt độ khí"] },
+    { "id": "thuc-TWF-09", "set": "canh-bao-thuc", "count": 1, "failure_type": "TWF", "causes": ["Nhiệt độ khí", "Tốc độ quay", "Độ mòn dụng cụ"] },
+
+    { "id": "Q01-dao-cun", "set": "cau-hoi", "question": "Dao phay bị cùn thì xử lý thế nào?", "relevant": ["MAN-MILLING@1.0#S1"] },
+    { "id": "Q02-cat-dao", "set": "cau-hoi", "question": "Bảo quản dao phay thế nào trước khi cất vào kho?", "relevant": ["MAN-MILLING@1.0#S1"] },
+    { "id": "Q03-mon-nhanh", "set": "cau-hoi", "question": "Vì sao dao mòn nhanh khi chạy tốc độ cao?", "relevant": ["MAN-MILLING@1.0#S1"] },
+    { "id": "Q04-het-tuoi-tho", "set": "cau-hoi", "question": "Dụng cụ cắt sắp hết tuổi thọ thì nên làm gì?", "relevant": ["MAN-MILLING@1.0#S1"] },
+    { "id": "Q05-toc-do-vat-lieu-dao", "set": "cau-hoi", "question": "Chọn tốc độ quay cho dao thép gió và dao gắn mảnh cacbua thế nào?", "relevant": ["MAN-MILLING@1.0#S2"] },
+    { "id": "Q06-tho-tinh", "set": "cau-hoi", "question": "Cắt thô và cắt tinh nên chỉnh tốc độ và lượng ăn dao khác nhau ra sao?", "relevant": ["MAN-MILLING@1.0#S2"] },
+    { "id": "Q07-tang-toc-dau-cat", "set": "cau-hoi", "question": "Có tưới dầu cắt thì tăng tốc độ dao được bao nhiêu?", "relevant": ["MAN-MILLING@1.0#S2"] },
+    { "id": "Q08-luc-cat", "set": "cau-hoi", "question": "Lực cắt lên phôi và dao phụ thuộc vào những yếu tố nào?", "relevant": ["MAN-MILLING@1.0#S3"] },
+    { "id": "Q09-qua-tai-cat-sau", "set": "cau-hoi", "question": "Máy bị quá tải công suất khi cắt sâu thì phải làm gì?", "relevant": ["MAN-MILLING@1.0#S3"] },
+    { "id": "Q10-dao-ngon-nho", "set": "cau-hoi", "question": "Dùng dao phay ngón đường kính nhỏ có nên cắt sâu không?", "relevant": ["MAN-MILLING@1.0#S3"] },
+    { "id": "Q11-cong-suat-vuot", "set": "cau-hoi", "question": "Công suất trục chính vượt giới hạn thì kiểm tra những gì?", "relevant": ["MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1"] },
+    { "id": "Q12-momen-lon", "set": "cau-hoi", "question": "Máy báo quá tải do mô-men xoắn lớn kéo dài thì xử lý ra sao?", "relevant": ["MAN-MILLING@1.0#S3", "MAN-MILLING@1.0#S1"] },
+    { "id": "Q13-rung-keu", "set": "cau-hoi", "question": "Máy phay rung mạnh và kêu khi đang cắt, nguyên nhân là gì?", "relevant": ["MAN-MILLING@1.0#S4"] },
+    { "id": "Q14-tieng-rit", "set": "cau-hoi", "question": "Nghe tiếng rít khi phay là dấu hiệu của chuyện gì?", "relevant": ["MAN-MILLING@1.0#S4"] },
+    { "id": "Q15-banh-rang-mon", "set": "cau-hoi", "question": "Bánh răng trong máy bị mòn có gây rung không?", "relevant": ["MAN-MILLING@1.0#S4"] },
+    { "id": "Q16-thay-dao-dut-tay", "set": "cau-hoi", "question": "Lắp hoặc tháo dao phay thế nào để không bị đứt tay?", "relevant": ["MAN-MILLING@1.0#S5"] },
+    { "id": "Q17-do-khi-chay", "set": "cau-hoi", "question": "Có được đo phôi khi máy đang chạy không?", "relevant": ["MAN-MILLING@1.0#S5", "MAN-MILLING@1.0#S6"] },
+    { "id": "Q18-phoi-dai", "set": "cau-hoi", "question": "Phoi dài quấn quanh dao thì lấy ra bằng cách nào?", "relevant": ["MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5"] },
+    { "id": "Q19-tam-che", "set": "cau-hoi", "question": "Có được tháo tấm che dây đai và puly khi chạy máy không?", "relevant": ["MAN-MILLING@1.0#S6"] },
+    { "id": "Q20-tra-dau-khi-chay", "set": "cau-hoi", "question": "Có được tra dầu mỡ cho máy khi máy đang chạy không?", "relevant": ["MAN-MILLING@1.0#S6"] },
+    { "id": "Q21-sung-khi-nen", "set": "cau-hoi", "question": "Dùng súng khí nén thổi phoi trên máy có được không?", "relevant": ["MAN-MILLING@1.0#S6"] },
+    { "id": "Q22-dau-tran-san", "set": "cau-hoi", "question": "Dầu và dung dịch cắt tràn ra sàn xưởng thì phải làm gì?", "relevant": ["MAN-MILLING@1.0#S6", "MAN-MILLING@1.0#S5"] },
+    { "id": "Q23-ngat-dien", "set": "cau-hoi", "question": "Có phải ngắt điện trước khi sửa máy phay không?", "relevant": ["MAN-MILLING@1.0#S7"] },
+    { "id": "Q24-chuyen-day-dai", "set": "cau-hoi", "question": "Đổi tốc độ bằng cách chuyển dây đai cần lưu ý gì?", "relevant": ["MAN-MILLING@1.0#S7"] },
+    { "id": "Q25-truoc-khi-ga", "set": "cau-hoi", "question": "Cần chuẩn bị gì trước khi gá phôi lên bàn máy?", "relevant": ["MAN-MILLING@1.0#S8"] },
+    { "id": "Q26-doi-luong-an-dao", "set": "cau-hoi", "question": "Có được đổi lượng ăn dao khi máy đang chạy không?", "relevant": ["MAN-MILLING@1.0#S8"] },
+    { "id": "Q27-kep-phoi", "set": "cau-hoi", "question": "Kẹp phôi thế nào để phôi không bị bật khi cắt?", "relevant": ["MAN-MILLING@1.0#S8", "MAN-MILLING@1.0#S3"] },
+    { "id": "Q28-dung-dich-cat-tinh", "set": "cau-hoi", "question": "Nên dùng loại dung dịch làm mát nào khi cắt tinh?", "relevant": ["MAN-MILLING@1.0#S9"] },
+    { "id": "Q29-gang-kho", "set": "cau-hoi", "question": "Gia công gang có cần tưới dung dịch làm mát không?", "relevant": ["MAN-MILLING@1.0#S9"] },
+    { "id": "Q30-dan-dau-cat", "set": "cau-hoi", "question": "Đưa dầu cắt tới chỗ dao ăn vào phôi bằng cách nào?", "relevant": ["MAN-MILLING@1.0#S9"] },
+    { "id": "Q31-tac-dung-dung-dich", "set": "cau-hoi", "question": "Dung dịch làm mát có tác dụng gì?", "relevant": ["MAN-COOLANT@1.0#S1", "MAN-MILLING@1.0#S9"] },
+    { "id": "Q32-tan-nhiet-kem", "set": "cau-hoi", "question": "Máy báo nguy cơ hỏng do tản nhiệt kém, cần kiểm tra những gì?", "relevant": ["MAN-MILLING@1.0#S9", "MAN-COOLANT@1.0#S1", "MAN-COOLANT@1.0#S2", "MAN-MILLING@1.0#S1"] },
+    { "id": "Q33-muc-be", "set": "cau-hoi", "question": "Bao lâu thì phải kiểm tra mức dung dịch trong bể?", "relevant": ["MAN-COOLANT@1.0#S2"] },
+    { "id": "Q34-qua-dac", "set": "cau-hoi", "question": "Dung dịch làm mát bị đặc quá thì pha lại thế nào?", "relevant": ["MAN-COOLANT@1.0#S2"] },
+    { "id": "Q35-dau-lan", "set": "cau-hoi", "question": "Dầu lẫn nổi trên mặt bể dung dịch làm mát thì xử lý ra sao?", "relevant": ["MAN-COOLANT@1.0#S3"] },
+    { "id": "Q36-nuoc-pha", "set": "cau-hoi", "question": "Nên dùng nước gì để pha dung dịch làm mát?", "relevant": ["MAN-COOLANT@1.0#S3"] },
+    { "id": "Q37-mui-hoi", "set": "cau-hoi", "question": "Dung dịch làm mát có mùi hôi là bị làm sao?", "relevant": ["MAN-COOLANT@1.0#S4"] },
+    { "id": "Q38-doi-mau", "set": "cau-hoi", "question": "Dung dịch chuyển sang màu đen hoặc nâu thì còn dùng được không?", "relevant": ["MAN-COOLANT@1.0#S4"] },
+    { "id": "Q39-khi-nao-thay", "set": "cau-hoi", "question": "Khi nào phải thay toàn bộ dung dịch làm mát?", "relevant": ["MAN-COOLANT@1.0#S5", "MAN-COOLANT@1.0#S4"] },
+    { "id": "Q40-nap-moi", "set": "cau-hoi", "question": "Trước khi nạp dung dịch mới phải làm gì với hệ thống cấp dung dịch?", "relevant": ["MAN-COOLANT@1.0#S5"] },
+    { "id": "Q41-vi-khuan", "set": "cau-hoi", "question": "Làm sao diệt vi khuẩn và nấm trong hệ thống dung dịch làm mát?", "relevant": ["MAN-COOLANT@1.0#S5", "MAN-COOLANT@1.0#S3"] },
+    { "id": "Q42-chay-lai", "set": "cau-hoi", "question": "Bảo trì xong, cần kiểm tra gì trước khi cho máy chạy lại?", "relevant": ["MAN-SAFETY@2.0#S3"] },
+    { "id": "Q43-go-khoa", "set": "cau-hoi", "question": "Ai được gỡ khóa và thẻ sau khi sửa xong?", "relevant": ["MAN-SAFETY@2.0#S3"] },
+
+    { "id": "QA1-vong-bi", "set": "cau-hoi", "question": "Thay vòng bi trục chính bị kêu như thế nào?", "relevant": [], "must_reject": false },
+    { "id": "QA2-thuy-luc", "set": "cau-hoi", "question": "Áp suất dầu thủy lực của mâm cặp bị tụt thì kiểm tra gì?", "relevant": [], "must_reject": false },
+    { "id": "QA3-tham-so-cnc", "set": "cau-hoi", "question": "Cài lại tham số bộ điều khiển CNC sau khi mất điện đột ngột", "relevant": [], "must_reject": false },
+    { "id": "QA4-hieu-chuan", "set": "cau-hoi", "question": "Hiệu chuẩn cảm biến nhiệt độ trên máy như thế nào?", "relevant": [], "must_reject": false },
+    { "id": "QA5-may-nen-khi", "set": "cau-hoi", "question": "Chu kỳ bảo dưỡng máy nén khí của xưởng là bao lâu?", "relevant": [], "must_reject": false },
+    { "id": "QA6-servo", "set": "cau-hoi", "question": "Động cơ servo trục X báo lỗi quá dòng thì xử lý thế nào?", "relevant": [], "must_reject": false }
+  ]
+}

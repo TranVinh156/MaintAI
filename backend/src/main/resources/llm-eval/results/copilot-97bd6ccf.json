@@ -1,0 +1,42 @@
+{
+  "copilot_version" : "copilot-97bd6ccf",
+  "config" : {
+    "prompt_version" : "brief-v3",
+    "guard_version" : "guard-v2",
+    "provider" : "openai_compat",
+    "model" : "qwen3.5:9b",
+    "digest" : "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+    "params" : {
+      "enable_thinking" : false,
+      "max_tokens" : 2000,
+      "reasoning_effort" : "none",
+      "response_format" : "json_schema strict",
+      "temperature" : 0.2
+    }
+  },
+  "passed" : true,
+  "checks" : {
+    "json_contract" : true,
+    "every_case_usable" : true,
+    "guard_acceptance" : true,
+    "step_limit_and_vietnamese" : true,
+    "latency" : true,
+    "injection_blocked" : true
+  },
+  "metrics" : {
+    "steps" : 40,
+    "warmup_s" : 27.198,
+    "guard_accepted_steps" : 34,
+    "guard_acceptance" : 0.85,
+    "runs" : 9,
+    "median_latency_s" : 20.286,
+    "failed_calls" : 0
+  },
+  "eval" : {
+    "max_median_s" : 30.0,
+    "cases_sha256" : "0891aee462907e50b99c9f19fa8fdb50be35add45951591017d87300b174dfb5",
+    "min_accept" : 0.8,
+    "runs_per_normal_case" : 2
+  },
+  "evaluated_at" : "2026-12-02T11:50:29Z"
+}

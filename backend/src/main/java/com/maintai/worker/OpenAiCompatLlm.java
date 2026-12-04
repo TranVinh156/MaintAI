@@ -21,6 +21,9 @@ import java.util.Map;
  * {@code chat_template_kwargs}: với Ollama đặt LLM_REASONING_EFFORT=none, nếu không model "thinking" tiêu hết
  * max_tokens vào suy luận và trả content rỗng. Vẫn bóc {@code <think>} và rào ```json phòng khi server bỏ qua các tuỳ
  * chọn đó. Nội dung sinh ra luôn đi qua {@link Guard}.
+ *
+ * <p>{@link #digest()} hỏi {@code GET /api/tags} của Ollama (gốc URL, bỏ {@code /v1}) để biết đúng bản trọng số đang
+ * trả lời; vLLM không có API này nên digest là null.
  */
 public class OpenAiCompatLlm implements Llm {
     static final Map<String, Object> ITEM_SCHEMA = Map.of(
@@ -37,7 +40,14 @@ public class OpenAiCompatLlm implements Llm {
             "required", List.of("summary", "steps", "uncertainties"),
             "additionalProperties", false);
 
+    static final double TEMPERATURE = 0.2;
+    static final int MAX_TOKENS = 2000; // max_model_len của server là 10 000 token; prompt (5 đoạn) khoảng 2 000
+    static final Duration DIGEST_TTL = Duration.ofMinutes(5);
+
     private final String chatUrl;
+    private final String tagsUrl;
+    private volatile String cachedDigest;
+    private volatile long digestCheckedAt;
     private final String model;
     private final String apiKey;
     private final Duration timeout;
@@ -50,6 +60,7 @@ public class OpenAiCompatLlm implements Llm {
             throw new IllegalArgumentException("LLM_PROVIDER=openai_compat cần LOCAL_LLM_BASE_URL và LOCAL_LLM_MODEL");
         }
         this.chatUrl = baseUrl.replaceAll("/+$", "") + "/chat/completions";
+        this.tagsUrl = baseUrl.replaceAll("/+$", "").replaceAll("/v1$", "") + "/api/tags";
         this.model = model;
         this.apiKey = apiKey;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
@@ -68,11 +79,59 @@ public class OpenAiCompatLlm implements Llm {
     }
 
     @Override
+    public Map<String, Object> params() {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("temperature", TEMPERATURE);
+        p.put("max_tokens", MAX_TOKENS);
+        p.put("enable_thinking", false);
+        p.put("response_format", "json_schema strict");
+        if (reasoningEffort != null) {
+            p.put("reasoning_effort", reasoningEffort);
+        }
+        return p;
+    }
+
+    /** Digest của model theo Ollama, nhớ {@link #DIGEST_TTL}: pull lại model trong lúc worker chạy cũng bị phát hiện. */
+    @Override
+    public String digest() {
+        long now = System.nanoTime();
+        if (digestCheckedAt != 0 && now - digestCheckedAt < DIGEST_TTL.toNanos()) {
+            return cachedDigest;
+        }
+        cachedDigest = fetchDigest();
+        digestCheckedAt = now;
+        return cachedDigest;
+    }
+
+    private String fetchDigest() {
+        try {
+            HttpResponse<String> resp = http.send(HttpRequest.newBuilder(URI.create(tagsUrl)).timeout(Duration.ofSeconds(5))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() != 200) {
+                return null;
+            }
+            for (JsonNode m : json.readTree(resp.body()).path("models")) {
+                String name = m.path("name").asText();
+                if (model.equals(name) || model.equals(m.path("model").asText()) || (model + ":latest").equals(name)) {
+                    String d = m.path("digest").asText("");
+                    return d.isBlank() ? null : d.replaceFirst("^sha256:", "");
+                }
+            }
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Override
     public Output generate(Context ctx, List<Retrieval.Hit> hits) throws LlmException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
-        body.put("temperature", 0.2);
-        body.put("max_tokens", 2000); // max_model_len của server là 10 000 token; prompt (5 đoạn) khoảng 2 000
+        body.put("temperature", TEMPERATURE);
+        body.put("max_tokens", MAX_TOKENS);
         body.put("messages", List.of(Map.of("role", "system", "content", SYSTEM_PROMPT),
                 Map.of("role", "user", "content", Llm.userPrompt(ctx, hits))));
         body.put("response_format", Map.of("type", "json_schema",

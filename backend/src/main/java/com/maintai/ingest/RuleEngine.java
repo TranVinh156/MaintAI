@@ -11,6 +11,13 @@ import java.util.Map;
  * ML lỗi hoặc bị tắt. Test RuleEngineParityTest đối chiếu với kết quả của ml/src/rules.py trên 10.000 dòng AI4I.
  */
 public final class RuleEngine {
+    /**
+     * Định danh bộ tham số luật bên dưới, tính ở phía ML: {@code ml/src/rules.py rules_version()}. Quyết định hybrid
+     * (decision_versions) ghi phiên bản luật mà cổng TWF được chọn trên đó; HotPathService chỉ áp quyết định khi hai
+     * giá trị trùng. Đổi một hằng số luật thì đổi cả giá trị này — ml/tests/test_traceability.py kiểm hai phía.
+     */
+    public static final String RULES_VERSION = "maintai-rules-4127bbec";
+
     public static final double HDF_DELTA_T_K = 8.6;
     public static final double HDF_SPEED_RPM = 1380;
     public static final double PWF_POWER_LO_W = 3500;

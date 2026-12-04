@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import config
+from . import config, datasets
 from .policy import load_policy
 
 OUT = config.PROJECT_DIR / "MODEL_CARD.md"
@@ -33,6 +33,14 @@ def _ci(ci):
     return f"{_pct(ci[0])} đến {_pct(ci[1])}"
 
 
+def _dataset(sha256: str) -> str:
+    """Dòng dataset của model card: định danh trong data/datasets.json, license, mã băm."""
+    d = datasets.by_sha(sha256)
+    if d is None:
+        return f"chưa đăng ký trong `data/datasets.json`, mã băm `{sha256[:16]}…`"
+    return f"`{d['dataset_id']}`, license {d['license']}, mã băm `{sha256[:16]}…`; nguồn và giới hạn: `data/DATASHEET.md`"
+
+
 def _hybrid_section(ev: dict) -> str:
     """Mục hybrid luật và ML, chỉ có khi evaluation.json có phần hybrid."""
     hy = ev.get("hybrid")
@@ -43,7 +51,7 @@ def _hybrid_section(ev: dict) -> str:
                        for name, s in hy["stress"].items())
     return f"""## 7. Hybrid luật và ML
 
-Mức cảnh báo cuối do `/decide` quyết định, phiên bản `{hy['hybrid_version']}`:
+Mức cảnh báo cuối theo bảng quyết định `{hy['hybrid_version']}`. Server nạp bảng này từ `decision_versions` và áp trong luồng xử lý; `/decide` của dịch vụ ML cho cùng kết quả, dùng để đánh giá và gỡ lỗi:
 - INSPECT khi điểm ML từ ngưỡng alert trở lên, **hoặc luật lõi HDF, PWF, OSF kích hoạt**.
 - WATCH khi điểm ML từ ngưỡng watch trở lên, hoặc dao trong cửa sổ mòn 200 đến 240 phút và điểm ML từ {_num(hy['twf_min_risk'], 2)} trở lên. Mức cổng này chọn trên validation.
 - Cửa sổ mòn dao chỉ đẩy lên WATCH, vì đưa vào INSPECT làm Precision rơi dưới mục tiêu.
@@ -132,7 +140,7 @@ Mỗi cảnh báo đều có người xem xét trước khi hành động.
 | Tỉ lệ hỏng | {stats['n_failure']} ca, {_pct(stats['failure_rate'])} |
 | Chia dữ liệu | train {_int(stats['n_train'])}, validation {_int(stats['n_val'])}, test {_int(stats['n_test'])}; phân tầng theo nhãn hỏng, seed {stats['seed']} |
 | Số ca hỏng | train {stats['failures_train']}, validation {stats['failures_val']}, test {stats['failures_test']} |
-| Mã băm dữ liệu | `{prov['data_sha256'][:16]}…` |
+| Dataset | {_dataset(prov['data_sha256'])} |
 
 Ngưỡng chọn trên validation; tập test chỉ dùng để báo cáo kết quả cuối.
 Các cột nhãn và định danh bị loại khỏi đặc trưng: {', '.join(card['forbidden_columns_excluded'])}.
@@ -191,7 +199,7 @@ cận dưới của Recall là {_pct(ml['ci']['recall'][0])}, thấp hơn mục 
 {_hybrid_section(ev)}## 8. Triển khai
 
 - Dịch vụ FastAPI trong container `ml`, endpoint `/predict` chỉ trả điểm, `/decide` trả mức cảnh báo hybrid, `/predict_batch`, `/validate`, `/health`.
-- Phiên bản chọn bằng biến `MODEL_VERSION`; phiên bản không hợp lệ thì dịch vụ không khởi động.
+- Phiên bản chọn bằng biến `MODEL_VERSION`; phiên bản không hợp lệ, lệch niêm phong hoặc khác phiên bản scikit-learn thì dịch vụ không khởi động.
 - Server ngắt chờ sau 1.500 ms và chuyển sang Rule Engine khi ML lỗi, chậm hoặc lệch phiên bản với policy.
 - Latency, thông lượng, tài nguyên và quy trình rollback: xem `docs/trien-khai-ml.md` trong repo MaintAI.
 
@@ -201,7 +209,8 @@ cận dưới của Recall là {_pct(ml['ci']['recall'][0])}, thấp hơn mục 
 |---|---|
 | Protocol chia | {json.dumps(prov['split_source'], ensure_ascii=False)} |
 | Môi trường đánh giá | Python {prov['python']}, scikit-learn {prov['sklearn']}, numpy {prov['numpy']}, pandas {prov['pandas']} |
-| Mỗi dự đoán | Bảng `predictions` của Server lưu `model_version`, `policy_version` và điểm; bản ghi gốc ở `sensor_readings`, nối qua `reading_id` |
+| Gói mô hình | `MANIFEST.json` niêm phong mã băm từng file, dữ liệu train, commit và môi trường; dịch vụ ML kiểm trước khi nạp, `/health` trả `manifest_sha256` |
+| Mỗi dự đoán | Bảng `predictions` của Server lưu `model_version`, `policy_version`, `decision_version`, `alert_source` và điểm; bản ghi gốc ở `sensor_readings`, nối qua `reading_id` |
 """
 
 

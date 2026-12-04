@@ -4,6 +4,7 @@ Chạy đủ code train.run trên khoảng 1.000 dòng: mọi ca hỏng cộng m
 vẫn có ca dương. Test này kiểm code chạy đúng và artifact đủ, KHÔNG kiểm chất lượng mô hình; chất lượng
 do test_model_quality.py và test tái lập train lại toàn bộ trong test_ml.py đảm nhiệm.
 """
+import hashlib
 import json
 import time
 
@@ -54,6 +55,9 @@ class TestTrainOnSmallData:
         small_card, _out, _s, n = small_run
         assert small_card["validation_stats"]["n_total"] == n
         assert small_card["model_version"] != card["model_version"], "dữ liệu khác phải ra phiên bản khác"
+        small_csv = next(small_run[1].parent.glob("small.csv"))
+        assert small_card["training_data_sha256"] == hashlib.sha256(small_csv.read_bytes()).hexdigest(), \
+            "card ghi mã băm của đúng file đã train"
         assert small_card["selected_model"] in small_card["candidate_val_pr_auc"]
 
     def test_policy_is_valid_and_points_to_model(self, small_run):

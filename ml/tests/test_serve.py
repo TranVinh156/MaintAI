@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 import serve
 from src import config
+from src.data import contract_version
 
 RECORD = {
     "Type": "L",
@@ -47,6 +48,8 @@ class TestHealth:
         assert body["model_version"] == card["model_version"]
         assert body["sklearn_version"] == card["sklearn_version"]
         assert body["failure_type_models"] == sorted(config.FAILURE_MODES)
+        assert body["code_revision"]  # commit của image, "unknown" khi chạy ngoài Docker
+        assert body["contract_version"] == contract_version()
 
 
 class TestPredictContract:
@@ -55,6 +58,8 @@ class TestPredictContract:
         assert out["status"] == "OK"
         assert isinstance(out["risk_score"], float) and 0.0 <= out["risk_score"] <= 1.0
         assert out["model_version"] == card["model_version"]
+        # Server so giá trị này với DataContract.CONTRACT_VERSION trước khi tin điểm
+        assert out["contract_version"] == contract_version()
         assert set(out["failure_type_scores"]) == set(config.FAILURE_MODES)
         assert all(isinstance(v, float) for v in out["failure_type_scores"].values())
         assert out["explanations"] == []
@@ -82,6 +87,7 @@ class TestPredictContract:
         assert out["risk_score"] is None
         assert out["errors"], "phải nêu lý do để Server ghi log và hiển thị"
         assert out["explanations"] == []
+        assert out["contract_version"] == contract_version(), "Server cần biết UNRELIABLE theo contract nào"
 
     def test_malformed_request_is_422(self, client):
         assert client.post("/predict", json={"explain": True}).status_code == 422

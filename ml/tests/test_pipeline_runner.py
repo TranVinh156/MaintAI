@@ -10,7 +10,7 @@ import shutil
 import pandas as pd
 import pytest
 
-from src import config, model_card, pipeline, registry
+from src import config, datasets, manifest, model_card, pipeline, registry
 from src.data import load_raw
 from src.predict import active_models_dir
 
@@ -39,6 +39,15 @@ def small_data(tmp_path_factory):
     return path
 
 
+@pytest.fixture(scope="module")
+def small_registry(small_data):
+    """Sổ dataset tạm có đăng ký small.csv: pipeline chỉ train trên dữ liệu đã đăng ký."""
+    reg = small_data.parent / "datasets.json"
+    datasets.register(small_data, name="ai4i-small", source="test", license="test", description="test",
+                      registry=reg, root=small_data.parent)
+    return reg
+
+
 def _stages(log):
     return {s["stage"]: s for s in log["stages"]}
 
@@ -46,11 +55,12 @@ def _stages(log):
 @pytest.mark.slow   # hai lần chạy pipeline đầy đủ, khoảng 15 giây
 class TestFullRun:
     @pytest.fixture(scope="class")
-    def full_run(self, small_data, tmp_path_factory):
+    def full_run(self, small_data, small_registry, tmp_path_factory):
         tmp = tmp_path_factory.mktemp("full")
         store = _make_store(tmp / "models")
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(config, "DATA_PATH", small_data)
+            mp.setattr(config, "DATASETS_PATH", small_registry)
             mp.setattr(config, "REPORTS_DIR", tmp / "reports")
             mp.setattr(model_card, "OUT", tmp / "MODEL_CARD.md")
             # Dữ liệu nhỏ không nhằm đạt mục tiêu chất lượng; cổng được kiểm riêng ở TestGate
@@ -72,6 +82,24 @@ class TestFullRun:
         assert registry.resolve(store, log["model_version"])[0] == new
         assert (new / "evaluation.json").is_file()
         assert active_models_dir().name in registry.available(store), "phiên bản cũ phải còn để rollback"
+
+    def test_new_version_is_sealed_with_lineage(self, full_run):
+        """Gói mới niêm phong ngay khi đóng gói và mang theo nhật ký lần chạy đã tạo ra nó (Ch. 24)."""
+        log, store, _tmp, _again = full_run
+        new = store / log["model_version"]
+        assert manifest.problems(new) == []
+        m = manifest.load(new)
+        assert {"lineage.json", "binary_model.joblib", "policy.json", "hybrid.json"} <= set(m["files"])
+        assert m["provenance"]["training_data_sha256"] == _stages(log)["validate_data"]["output"]["data_sha256"]
+        assert m["provenance"]["serve_lock_sha256"] == manifest.file_sha256(pipeline.SERVE_LOCK)
+        lineage = json.loads((new / pipeline.LINEAGE_FILE).read_text(encoding="utf-8"))
+        assert lineage["run_id"] == log["run_id"]
+        assert [s["stage"] for s in lineage["stages"]] == ["validate_data", "train", "evaluate", "gate"]
+        assert lineage["data"]["data_sha256"] == m["provenance"]["training_data_sha256"]
+        # Gói mới truy được dataset đã đăng ký: provenance, lineage và model card cùng một dataset_id
+        dataset_id = _stages(log)["validate_data"]["output"]["dataset_id"]
+        assert dataset_id.startswith("ai4i-small-")
+        assert m["provenance"]["dataset_id"] == lineage["data"]["dataset_id"] == dataset_id
 
     def test_promote_moves_pointer_and_writes_docs(self, full_run):
         log, store, tmp, _again = full_run
@@ -178,6 +206,21 @@ class TestDataContract:
         assert e.value.details["bad_rows"][0]["UDI"] == int(raw["UDI"].iloc[0])
         assert json.loads((tmp_path / "data_report.json").read_text(encoding="utf-8"))["n_bad_rows"] == 1
 
+    def test_unregistered_data_stops_before_training(self, small_data, tmp_path, monkeypatch):
+        """Dữ liệu đúng contract nhưng chưa đăng ký thì không train: mọi phiên bản phải truy được dataset (Ch. 24)."""
+        monkeypatch.setattr(config, "DATA_PATH", small_data)
+        monkeypatch.setattr(config, "DATASETS_PATH", tmp_path / "datasets.json")
+        ctx = pipeline.Context(run_dir=tmp_path, models_root=tmp_path / "models")
+        with pytest.raises(pipeline.StageFailed, match="chưa đăng ký"):
+            pipeline.stage_validate_data(ctx)
+        report = json.loads((tmp_path / "data_report.json").read_text(encoding="utf-8"))
+        assert report["dataset_id"] is None and report["errors"] == []
+
+    def test_registered_data_reports_dataset_id(self, tmp_path):
+        ctx = pipeline.Context(run_dir=tmp_path, models_root=tmp_path / "models")
+        out = pipeline.stage_validate_data(ctx)
+        assert out["dataset_id"] == datasets.lookup(config.DATA_PATH)["dataset_id"]
+
 
 class TestGate:
     @staticmethod
@@ -237,4 +280,11 @@ class TestPackage:
         dst, status = pipeline.package(candidate, candidate / "reports", root)
         assert status == "new" and sorted(p.name for p in root.iterdir()) == [dst.name]
         assert {p.name for p in dst.iterdir()} == {*registry.ARTIFACTS, *registry.OPTIONAL_ARTIFACTS,
-                                                   "evaluation.json", "evaluation.md"}
+                                                   "evaluation.json", "evaluation.md", manifest.MANIFEST_FILE}
+        assert manifest.problems(dst) == []
+
+    def test_tampered_store_version_stops_packaging(self, candidate, store):
+        """Kho có phiên bản cùng tên nhưng bị sửa sau niêm phong: dừng, không coi là 'đã có'."""
+        (store / active_models_dir().name / "evaluation.md").write_text("sửa tay", encoding="utf-8")
+        with pytest.raises(registry.ModelVersionError, match="niêm phong"):
+            pipeline.package(candidate, candidate / "reports", store)

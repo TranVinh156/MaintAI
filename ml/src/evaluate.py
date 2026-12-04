@@ -29,7 +29,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from . import config, hard_cases, hybrid
+from . import config, datasets, hard_cases, hybrid
 from .data import engineer_features, load_split, split_source
 from .rules import rule_alert
 from .train import MODELS, NEEDS_SAMPLE_WEIGHTS, choose_threshold, fit_with_class_weights
@@ -375,6 +375,7 @@ def run(models_dir=None, reports_dir=config.REPORTS_DIR, split_path=None, n_boot
         "policy_version": policy["policy_version"],
         "provenance": {
             "data_sha256": hashlib.sha256(config.DATA_PATH.read_bytes()).hexdigest(),
+            "dataset_id": (datasets.lookup(config.DATA_PATH) or {}).get("dataset_id"),
             "split_source": stats["split_source"],
             "python": platform.python_version(),
             "sklearn": sklearn.__version__,

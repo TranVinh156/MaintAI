@@ -25,14 +25,17 @@ from pathlib import Path
 import joblib
 
 from . import registry
-from .data import engineer_features, validate_record
+from .data import contract_version, engineer_features, validate_record
 from .policy import apply_policy, load_policy
 
 
 @lru_cache(maxsize=1)
 def _active() -> tuple[Path, str]:
     # Chọn phiên bản MỘT lần khi nạp (xem src/registry.py); đổi phiên bản = khởi động lại dịch vụ.
-    return registry.resolve()
+    # Kiểm niêm phong trước khi joblib.load: file lệch manifest thì không nạp, dịch vụ không khởi động.
+    d, source = registry.resolve()
+    registry.verify(d)
+    return d, source
 
 
 def active_models_dir() -> Path:
@@ -70,6 +73,7 @@ def predict_many(records: list[dict], models_dir=None) -> list[dict]:
     """
     card, binary, mode_models = _load(str(models_dir) if models_dir else None)
     version = card["model_version"]
+    contract = contract_version()  # Server so với DataContract.CONTRACT_VERSION, lệch thì chấm bằng luật
 
     errors = [validate_record(r) for r in records]
     out: list[dict] = [
@@ -80,6 +84,7 @@ def predict_many(records: list[dict], models_dir=None) -> list[dict]:
             "risk_score": None,
             "failure_type_scores": None,
             "model_version": version,
+            "contract_version": contract,
         } if e else {}
         for e in errors
     ]
@@ -99,6 +104,7 @@ def predict_many(records: list[dict], models_dir=None) -> list[dict]:
             "risk_score": round(risk, 6),
             "failure_type_scores": {k: round(float(v[row]), 6) for k, v in type_p.items()},
             "model_version": version,
+            "contract_version": contract,
         }
     return out
 

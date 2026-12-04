@@ -22,7 +22,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Hot path: một bản ghi cảm biến đi qua bước 1–10 của kiến trúc.
  * <pre>
  *  (3)  data contract (C2) rồi gọi ML Component
- *  (4)  ML trả risk_score + loại hỏng; server áp policy và doer-checker của Rule Engine (C4)
+ *  (4)  ML trả risk_score + loại hỏng; server áp policy và quyết định hybrid đang active (decision_versions):
+ *       doer-checker của Rule Engine (C4) và tầng WATCH cho cửa sổ mòn dao (ml/src/hybrid.py)
  *  (5–6) kết quả gộp được trả về và phát qua SSE tới thiết bị của KTV / trưởng ca
  *  (8)  lưu bản ghi, dự đoán, giải thích, trạng thái máy, cảnh báo trong MỘT transaction
  *  (10) cảnh báo FAILURE_RISK mới => trigger DB tạo job brief + event outbox (V003)
@@ -56,12 +57,34 @@ public class HotPathService {
 
     /** Quyết định dự đoán (không ghi DB). */
     record Decision(String mode, String level, String errorCode, Double risk, String modelVersion,
-                    String policyVersion, RuleEngine.Flags flags, MlClient.Result ml, String alertSource) {}
+                    String policyVersion, String decisionVersion, RuleEngine.Flags flags, MlClient.Result ml,
+                    String alertSource) {}
+
+    /** Phiên bản quyết định đã báo lệch luật, để chỉ ghi log một lần cho mỗi phiên bản. */
+    private volatile String rulesMismatchLogged;
+    private volatile String contractMismatchLogged;
+
+    /**
+     * Quyết định hybrid chỉ dùng được khi cổng TWF của nó được chọn trên đúng bộ luật backend đang chạy. Lệch thì bỏ
+     * quyết định (chỉ policy + luật lõi, như trước V011) và ghi lỗi, không áp cổng chọn cho luật khác.
+     */
+    PolicyService.Decision usableDecision(PolicyService.Policy policy) {
+        PolicyService.Decision dec = policy.decision();
+        if (dec == null || RuleEngine.RULES_VERSION.equals(dec.rulesVersion())) {
+            return dec;
+        }
+        if (!dec.version().equals(rulesMismatchLogged)) {
+            rulesMismatchLogged = dec.version();
+            log.error("Quyết định {} chọn trên luật {} nhưng backend chạy luật {}: bỏ quyết định, chỉ dùng policy và luật lõi",
+                    dec.version(), dec.rulesVersion(), RuleEngine.RULES_VERSION);
+        }
+        return null;
+    }
 
     Decision decide(DataContract.Result cr, String machineType) {
         if (cr.isInvalid()) {
             // FR-08: dữ liệu lỗi không bao giờ rơi về NORMAL.
-            return new Decision("ERROR", "UNRELIABLE", "INVALID_INPUT", null, null, null, null, null, null);
+            return new Decision("ERROR", "UNRELIABLE", "INVALID_INPUT", null, null, null, null, null, null, null);
         }
         RuleEngine.Flags flags = RuleEngine.evaluate(cr, machineType);
         PolicyService.Policy policy = policies.active();
@@ -69,7 +92,16 @@ public class HotPathService {
         String error = null;
         try {
             res = ml.predict(cr.modelRecord(machineType), true);
-            if (!res.ok()) {
+            if (!DataContract.CONTRACT_VERSION.equals(res.contractVersion())) {
+                // Hai phía hiểu bản ghi khác nhau (khoảng hợp lệ, đặc trưng): kể cả kết luận UNRELIABLE của ML cũng
+                // không dùng được, chấm bằng luật như khi ML lỗi.
+                error = "CONTRACT_MISMATCH";
+                if (!String.valueOf(res.contractVersion()).equals(contractMismatchLogged)) {
+                    contractMismatchLogged = String.valueOf(res.contractVersion());
+                    log.error("ML dùng data contract {} nhưng Server dùng {}: chấm bằng Rule Engine tới khi hai phía khớp",
+                            res.contractVersion(), DataContract.CONTRACT_VERSION);
+                }
+            } else if (!res.ok()) {
                 error = "ML_UNRELIABLE";
             } else if (policy == null) {
                 error = "NO_ACTIVE_POLICY";
@@ -84,17 +116,26 @@ public class HotPathService {
         }
 
         if (error == null) {
+            // Bảng quyết định của ml/src/hybrid.py decide(): ML >= alert -> INSPECT; luật lõi -> INSPECT (doer-checker);
+            // ML >= watch -> WATCH; cửa sổ mòn dao và ML >= cổng TWF -> WATCH; còn lại NORMAL.
+            PolicyService.Decision dec = usableDecision(policy);
             String level = policy.level(res.riskScore());
             String source = "ML";
-            if (flags.core() && ("NORMAL".equals(level) || "WATCH".equals(level))) {
+            boolean coreInspect = dec == null || dec.coreInspect();
+            if (coreInspect && flags.core() && ("NORMAL".equals(level) || "WATCH".equals(level))) {
                 level = "INSPECT"; // doer-checker
                 source = "RULE";
+            } else if (dec != null && dec.twfWatch() && "NORMAL".equals(level) && flags.twf()
+                    && res.riskScore() >= dec.twfMinRisk()) {
+                level = "WATCH"; // nhắc lịch thay dao, không mở cảnh báo
+                source = "RULE_TWF";
             }
-            return new Decision("ML", level, null, res.riskScore(), res.modelVersion(), policy.version(), flags, res, source);
+            return new Decision("ML", level, null, res.riskScore(), res.modelVersion(), policy.version(),
+                    dec == null ? null : dec.version(), flags, res, source);
         }
         // Dự phòng bằng luật. Model từ chối bản ghi (ngoài miền) mà luật không bắt được => UNRELIABLE.
         String level = flags.core() ? "INSPECT" : "ML_UNRELIABLE".equals(error) ? "UNRELIABLE" : "NORMAL";
-        return new Decision("RULE_FALLBACK", level, error, null, null, null, flags, res, "RULE");
+        return new Decision("RULE_FALLBACK", level, error, null, null, null, null, flags, res, "RULE");
     }
 
     static String failureType(Decision d) {
@@ -163,10 +204,11 @@ public class HotPathService {
                     readingId, rule, issue.field(), issue.detail()));
 
             Long predictionId = jdbc.queryForObject("""
-                    INSERT INTO predictions (reading_id, mode, model_version, policy_version, risk_score, alert_level,
-                        rule_label, latency_ms, error_code, created_at)
-                    VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id""", Long.class,
-                    readingId, d.mode(), d.modelVersion(), d.policyVersion(), d.risk(), level,
+                    INSERT INTO predictions (reading_id, mode, model_version, policy_version, decision_version, alert_source,
+                        risk_score, alert_level, rule_label, latency_ms, error_code, created_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id""", Long.class,
+                    readingId, d.mode(), d.modelVersion(), d.policyVersion(), d.decisionVersion(), d.alertSource(),
+                    d.risk(), level,
                     d.flags() == null ? null : d.flags().core(), d.ml() == null ? null : (float) d.ml().latencyMs(),
                     d.errorCode(), ts(receivedAt));
 
@@ -213,6 +255,8 @@ public class HotPathService {
             prediction.put("alertLevel", level);
             prediction.put("modelVersion", d.modelVersion());
             prediction.put("policyVersion", d.policyVersion());
+            prediction.put("decisionVersion", d.decisionVersion());
+            prediction.put("alertSource", d.alertSource());
             prediction.put("errorCode", d.errorCode());
             prediction.put("failureTypeScores", "ML".equals(d.mode()) ? d.ml().failureTypeScores() : null);
             if (d.flags() != null) {
@@ -313,7 +357,7 @@ public class HotPathService {
     private Map<String, Object> storedReading(long readingId) {
         return jdbc.queryForObject("""
                 SELECT r.id, r.trace_id, r.quality_status, m.code, m.status, p.mode, p.risk_score, p.alert_level,
-                       p.model_version, p.policy_version, p.error_code
+                       p.model_version, p.policy_version, p.decision_version, p.alert_source, p.error_code
                 FROM sensor_readings r JOIN machines m ON m.id = r.machine_id
                 LEFT JOIN predictions p ON p.reading_id = r.id AND p.purpose = 'SERVING'
                 WHERE r.id = ?""", (rs, i) -> {
@@ -323,6 +367,8 @@ public class HotPathService {
             prediction.put("alertLevel", rs.getString("alert_level"));
             prediction.put("modelVersion", rs.getString("model_version"));
             prediction.put("policyVersion", rs.getString("policy_version"));
+            prediction.put("decisionVersion", rs.getString("decision_version"));
+            prediction.put("alertSource", rs.getString("alert_source"));
             prediction.put("errorCode", rs.getString("error_code"));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("readingId", rs.getLong("id"));

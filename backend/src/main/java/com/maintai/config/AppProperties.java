@@ -35,9 +35,11 @@ public record AppProperties(
     /**
      * provider: offline | anthropic (model) | openai_compat (baseUrl, localModel, apiKey — vLLM/Ollama tự host).
      * reasoningEffort: gửi thành {@code reasoning_effort} khi khác rỗng (Ollama: "none" để tắt thinking).
+     * modelDigest: digest trọng số đã qua đánh giá (LLM_MODEL_DIGEST); khác rỗng mà model đang chạy có digest khác thì
+     * worker không gọi LLM, hiển thị checklist chuẩn.
      */
     public record Llm(String provider, String model, int timeoutSeconds, String baseUrl, String localModel, String apiKey,
-                      String reasoningEffort) {}
+                      String reasoningEffort, String modelDigest) {}
 
     public record Simulator(String apiUrl, String apiKey, double intervalSeconds, double failureRate,
                             double faultRate, String machines, long seed) {}

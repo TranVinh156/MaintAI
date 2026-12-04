@@ -20,6 +20,17 @@ public class OfflineLlm implements Llm {
     }
 
     @Override
+    public java.util.Map<String, Object> params() {
+        return java.util.Map.of();
+    }
+
+    /** Mẫu cố định trong code: tên model đã là định danh của nội dung. */
+    @Override
+    public String digest() {
+        return model();
+    }
+
+    @Override
     public Output generate(Context ctx, List<Retrieval.Hit> hits) {
         List<Item> steps = new ArrayList<>();
         for (Retrieval.Hit h : hits.subList(0, Math.min(3, hits.size()))) {

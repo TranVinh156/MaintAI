@@ -1,3 +1,8 @@
 # Script shell chạy trong container Linux: bắt buộc LF, kể cả khi checkout trên Windows (core.autocrlf=true).
 # CRLF làm bash báo lỗi "set: pipefail\r: invalid option name" và container migrate thoát mã 2.
 *.sh text eol=lf
+
+# Dữ liệu đã đăng ký (ml/data/datasets.json) được nhận diện bằng mã băm nguyên byte: Git không được đổi CRLF/LF,
+# nếu không cùng một commit sẽ cho mã băm khác nhau trên Windows và Linux.
+ml/data/*.csv -text
+ml/data/**/*.csv -text

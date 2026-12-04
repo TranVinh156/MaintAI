@@ -35,7 +35,8 @@ for g, names in {
                "data_quality_rules", "alert_kinds", "alert_statuses", "alert_status_transitions",
                "alert_transition_roles"],
     "identity": ["users", "otp_challenges", "api_keys"],
-    "registry": ["model_versions", "model_stage_events", "policy_versions", "kb_versions", "kb_documents",
+    "registry": ["model_versions", "model_stage_events", "policy_versions", "decision_versions", "kb_versions",
+                 "kb_documents",
                  "kb_document_machine_types", "kb_chunks", "kb_chunk_key_points", "kb_version_documents",
                  "safety_block_rules"],
     "hotpath": ["machines", "machine_status_events", "sensor_readings", "reading_quality_issues", "predictions",
@@ -61,7 +62,7 @@ PAGES = [
     ("1 · Hot path & cảnh báo", [
         ["areas*", "machine_types"],
         ["machines", "machine_status_events", "data_quality_rules"],
-        ["sensor_readings", "reading_quality_issues", "model_versions*", "policy_versions*"],
+        ["sensor_readings", "reading_quality_issues", "model_versions*", "policy_versions*", "decision_versions*"],
         ["predictions", "prediction_failure_type_scores", "prediction_explanations", "prediction_rule_hits",
          "feature_definitions"],
         ["alerts", "alert_repeat_hits", "failure_types", "alert_kinds", "alert_statuses", "users*", "roles*"],
@@ -71,7 +72,7 @@ PAGES = [
         ["users*", "machine_types*", "alert_kinds*", "failure_types*"],
         ["model_versions", "model_stage_events", "kb_documents", "kb_document_machine_types"],
         ["policy_versions", "kb_versions", "kb_chunks", "kb_chunk_key_points"],
-        ["kb_version_documents", "safety_block_rules"],
+        ["decision_versions", "kb_version_documents", "safety_block_rules"],
     ]),
     ("3 · Copilot (brief)", [
         ["alerts*", "users*", "kb_versions*"],

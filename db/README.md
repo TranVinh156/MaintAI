@@ -15,17 +15,24 @@ db/
 ├── migrations/V007__absences_labor.sql        nghỉ phép, giờ công
 ├── migrations/V008__machine_codes_layout.sql  mã máy <loại><khu><4 số> (CNCA0001), vị trí dãy/ô trên mặt bằng xưởng
 ├── migrations/V009__brief_item_origin.sql     brief_items.origin (LLM | TEMPLATE | SYSTEM): đánh dấu đoạn do LLM sinh
+├── migrations/V010__brief_insufficient_evidence.sql  INSUFFICIENT_EVIDENCE kèm checklist chuẩn, briefs.fallback_reason
+├── migrations/V011__decision_versions_manifest.sql   manifest của gói mô hình, decision_versions (hybrid luật và ML),
+│                                          predictions.decision_version + alert_source, khoá nội dung registry (MA405)
+├── migrations/V012__copilot_kb_versions.sql       brief_contents.copilot_version + digest + tham số sinh; mã băm KB
+│                                          theo nội dung, tên kb-<8 hex>, KB đã dùng bị khoá, fn_kb_version_problems
 ├── seed/reference_data.sql                dữ liệu tra cứu bắt buộc (idempotent)
-├── seed/demo_data.sql                     4 khu, 47 máy như FE; model/policy thật từ ml/models
+├── seed/demo_data.sql                     4 khu, 47 máy như FE; model/policy/quyết định sinh bằng
+│                                          ml/tools/register_model.py --write-seed từ gói đã niêm phong;
+│                                          KB demo sinh bằng kb/tools/kb_build.py --write-seeds từ kb/
 ├── seed/mock_data.sql                     CHỈ DEV: mật khẩu demo, đủ 20 người dùng, API key simulator, KB cho 4 loại
 │                                          hỏng, checklist theo loại hỏng, phụ tùng, PM. Chuỗi thời gian do backend
 │                                          sinh qua hot path thật (profile `seed`, xem backend/README.md)
-├── tests/                                 129 ca kiểm thử: test_schema.sql (71, V001–V004) + test_management.sql (58, V005–V007)
+├── tests/                                 166 ca kiểm thử: test_schema.sql (108, V001–V004, V009–V012) + test_management.sql (58, V005–V007)
 └── diagrams/maintai-erd.drawio            sơ đồ ER draw.io (7 trang), sinh từ migrations
 ```
 
 **Sơ đồ ER:** mở [diagrams/maintai-erd.drawio](diagrams/maintai-erd.drawio) bằng draw.io Desktop, app.diagrams.net hoặc extension *Draw.io Integration* của VS Code.
-Trang 0 là tổng quan theo nhóm kèm chú giải; trang 1–6 là chi tiết từng nhóm, đủ mọi cột, khoá và 119 FK.
+Trang 0 là tổng quan theo nhóm kèm chú giải; trang 1–6 là chi tiết từng nhóm, đủ mọi cột, khoá và 123 FK.
 Sơ đồ được sinh từ catalog của PostgreSQL nên luôn khớp DDL. Khi đổi schema, chạy lại `bash db/diagrams/build_erd.sh`.
 Nếu cần sửa bố cục lâu dài, sửa `PAGES` trong `generate_erd.py`; chỉnh tay trong draw.io sẽ bị ghi đè ở lần sinh sau.
 
@@ -44,7 +51,7 @@ PG_IMAGE=pgvector/pgvector:pg16 bash db/tests/run_tests.sh
 |---|---|---|
 | Tra cứu | `roles`, `areas`, `shift_schedules`, `machine_types`, `failure_types`, `feature_definitions`, `data_quality_rules`, `alert_kinds`, `alert_statuses`, `alert_status_transitions`, `alert_transition_roles` | Máy trạng thái cảnh báo và ma trận RBAC 3.8 được lưu ở dạng dữ liệu |
 | Định danh | `users`, `otp_challenges`, `api_keys` | Trưởng ca đăng nhập bằng mật khẩu, KTV bằng OTP qua số điện thoại (theo FE) |
-| Registry | `model_versions`, `model_stage_events`, `policy_versions`, `kb_versions`, `kb_documents`, `kb_document_machine_types`, `kb_chunks`, `kb_chunk_key_points`, `kb_version_documents`, `safety_block_rules` | Ngưỡng nằm ở policy, tách khỏi model |
+| Registry | `model_versions`, `model_stage_events`, `policy_versions`, `decision_versions`, `kb_versions`, `kb_documents`, `kb_document_machine_types`, `kb_chunks`, `kb_chunk_key_points`, `kb_version_documents`, `safety_block_rules` | Ngưỡng nằm ở policy, tách khỏi model |
 | Hot path | `machines`, `machine_status_events`, `sensor_readings`, `reading_quality_issues`, `predictions`, `prediction_failure_type_scores`, `prediction_explanations`, `prediction_rule_hits` | Chỉ INSERT, bất biến |
 | Cảnh báo | `alerts`, `alert_repeat_hits`, `alert_events` | Trạng thái chỉ đổi qua `fn_alert_open` / `fn_alert_transition` |
 | Copilot | `brief_contents`, `brief_retrievals`, `brief_items`, `brief_item_citations`, `brief_safety_chunks`, `briefs`, `brief_feedback` | Worker ghi nội dung nhưng không ghi được cảnh báo |
@@ -151,6 +158,7 @@ Phụ thuộc hàm nào cũng có vế trái là một khoá. Với các ràng b
 | Bất biến | Cách khoá |
 |---|---|
 | Policy của dự đoán phải thuộc đúng model của dự đoán đó | `predictions (policy_version, model_version)` → `policy_versions (version, model_version)` |
+| Quyết định hybrid của dự đoán phải thuộc đúng policy và model đó | `predictions (decision_version, policy_version, model_version)` → `decision_versions` |
 | Lệnh công việc phải cùng máy với cảnh báo | `work_orders (alert_id, machine_id)` → `alerts (id, machine_id)` |
 | Trích dẫn chỉ được trỏ tới đoạn nằm trong top-k của chính nội dung đó | `brief_item_citations (content_id, chunk_id)` → `brief_retrievals` |
 | Đoạn truy xuất phải thuộc đúng phiên bản KB của nội dung | `brief_retrievals (kb_version, document_id)` → `kb_version_documents` |

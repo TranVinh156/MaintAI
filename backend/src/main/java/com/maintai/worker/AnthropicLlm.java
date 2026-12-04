@@ -38,11 +38,27 @@ public class AnthropicLlm implements Llm {
         return model;
     }
 
+    static final long MAX_TOKENS = 4000L;
+
+    @Override
+    public java.util.Map<String, Object> params() {
+        return java.util.Map.of("max_tokens", MAX_TOKENS, "output", "structured Brief", "fallbacks", "default");
+    }
+
+    /**
+     * Anthropic không công bố digest; mã model có ngày (snapshot) là định danh bất biến. Lưu ý: fallbacks=default cho
+     * phép server chuyển sang model khác khi model chính quá tải, nên mã này là model được yêu cầu.
+     */
+    @Override
+    public String digest() {
+        return model;
+    }
+
     @Override
     public Output generate(Context ctx, List<Retrieval.Hit> hits) throws LlmException {
         StructuredMessageCreateParams<Brief> params = MessageCreateParams.builder()
                 .model(model)
-                .maxTokens(4000L)
+                .maxTokens(MAX_TOKENS)
                 .system(SYSTEM_PROMPT)
                 .addUserMessage(Llm.userPrompt(ctx, hits))
                 .outputConfig(Brief.class)

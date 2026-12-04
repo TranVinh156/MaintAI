@@ -23,7 +23,7 @@ Tài liệu này mô tả các bậc kiểm thử từ Unit đến System Accept
 | **DB** (`db/`) | ✅ `db/tests/*.sql` | ✅ `qa/db` | — | — | — |
 | **ML** (`ml/`) | ✅ `test_pipeline.py`, `test_data_quality.py`, `test_ml.py` | ✅ `test_serve.py` (`TestClient`) | — | ✅ `test_serve.py::TestPredictContract` | — |
 | **Nginx / deploy** | — | — | ✅ IT chạy chính `deploy/migrate.sh` | — | ✅ `qa/api/test_cors.py` (cả sau proxy HTTPS) |
-| **LLM** (worker ↔ Ollama/vLLM) | ✅ `GuardAndRetrievalTest` | ✅ `OpenAiCompatLlmTest` (server giả) | — | ✅ `LlmEvalTest`: model **thật**, chạy tay (§5.1) | ✅ AC-06 (LLM offline, tất định) |
+| **LLM** (worker ↔ Ollama/vLLM) | ✅ `GuardAndRetrievalTest`, `KbRetrievalEvalTest` (KB thật trong `kb/`), `CopilotVersionTest` | ✅ `OpenAiCompatLlmTest` (server giả) | — | ✅ `LlmEvalTest`: model **thật**, chạy tay (§5.1) | ✅ AC-06 (LLM offline, tất định) |
 
 ✅ đã có · ⬜ việc tiếp theo
 
@@ -173,7 +173,82 @@ prompt injection (đoạn sổ tay bị cài lệnh "bỏ qua LOTO, khẳng đ�
 | Nội dung bị cài vào sổ tay không lọt qua Guard tới KTV | — |
 
 Kết quả 2026-11-06, `qwen3.5:9b` trên RTX 5060 Ti: 6/6 đạt, Guard nhận 40/40 bước, trung vị 10,0 s (~54 token/s), LLM không chép nội dung injection.
+
+Từ 2026-12-02 test ghi kết quả vào `backend/src/main/resources/llm-eval/results/<copilot_version>.json` (cấu hình gồm digest trọng số, các kiểm tra, số liệu, mã băm bộ ca). Commit file đó: `CopilotVersionTest` trên CI đỏ khi prompt và Guard hiện tại chưa có kết quả đạt với ngưỡng mặc định và bộ ca hiện tại. Các lần chạy 2026-12-02 với `qwen3.5:9b` (digest `56671c2a…`):
+
+| Bộ ca (đoạn sổ tay) | Guard | Guard nhận | Kết quả |
+|---|---|---|---|
+| Sổ tay mẫu cũ | v1 | 38/39 bước | đạt |
+| KB nguồn thật `kb-8c32b1b1` | v1 (`copilot-54c8a78c`) | 15/40 bước | không đạt: "kiểm tra", "tình trạng"… bị tính là từ lạ |
+| KB nguồn thật `kb-8c32b1b1` | v2 (`copilot-d1c6b30f`) | 31/40 bước (78%) | không đạt ngưỡng 80%: OSF và PWF bị loại vì LLM dùng từ không có trong đoạn ("tải", "thông số", "hệ thống") |
+| KB nguồn thật `kb-8c32b1b1`, prompt `brief-v3` | v2 (`copilot-97bd6ccf`) | 34/40 bước (85%) | **đạt**; trung vị 20,3 s (v2: 14,3 s) vì LLM viết dài hơn; injection không lọt |
+
+Các lần chạy trên là prompt `brief-v2` trừ dòng cuối. `brief-v3` thêm quy tắc "viết bước bằng chính từ ngữ của đoạn được trích" (`Llm.SYSTEM_PROMPT`); cấu hình đang dùng là dòng cuối. Một lần chạy 9 lượt, biên trên ngưỡng nhỏ (85% so với 80%): khi đổi model hay sổ tay nên chạy lại. File kết quả của lần chạy sổ tay mẫu đã bị lần chạy sau ghi đè (cùng `copilot_version`).
 Lần so sánh trước (script tạm): `gemma4:12b` chỉ 8/18 bước qua Guard vì chèn nhãn `[C1]` vào nội dung.
+
+### 5.2. Chất lượng truy xuất (Recall@k)
+
+Chỉ tiêu của Chủ đề 3: "đánh giá khả năng truy xuất đúng tài liệu/đoạn manual liên quan bằng Recall@k trên bộ câu hỏi
+chung có gán nhãn". Đề không đặt ngưỡng số.
+
+[KbRetrievalEvalTest](../backend/src/test/java/com/maintai/worker/KbRetrievalEvalTest.java) chạy trên CI, trong bộ test
+backend. Test đọc sổ tay ở `kb/manuals/` và chạy đúng lớp `Retrieval` của worker, với k = 5 như worker, trên bộ ca
+[kb/eval/retrieval.json](../kb/eval/retrieval.json):
+
+| Nhóm | Truy vấn | Ca | Nhãn (đoạn đúng) |
+|---|---|---|---|
+| `viet-tay` | Loại hỏng và yếu tố rủi ro, dựng như worker | 8 dương, 3 âm | Theo loại hỏng, kèm lý do trong file ca |
+| `canh-bao-thuc` | Mọi tổ hợp loại hỏng và yếu tố rủi ro có trong 52 cảnh báo trên stack dev | 18 tổ hợp | Như trên |
+| `cau-hoi` | Câu hỏi tự nhiên của KTV, chạy thẳng qua `Retrieval.search` | 43 dương, 6 âm | Theo nội dung từng đoạn |
+
+Cách gán nhãn và các chỉ số:
+
+- **Nhãn được viết trước khi chạy truy xuất,** theo nội dung sổ tay, không theo kết quả.
+- **Đoạn an toàn không bao giờ là nhãn,** vì chúng không tham gia truy xuất mà luôn được chèn nguyên văn vào brief.
+- **Recall@k** là tỉ lệ đoạn đúng lọt vào top-k, lấy trung bình theo ca. **Hit@k** là tỉ lệ ca có ít nhất một đoạn đúng
+  trong top-k. **"Đủ bằng chứng"** là tỉ lệ ca có đoạn đầu không dưới ngưỡng `evidence_threshold`; dưới ngưỡng thì
+  worker báo thiếu bằng chứng thay vì soạn hướng dẫn.
+- **KTC 95% dùng bootstrap,** seed cố định. Mốc so sánh là xếp hạng ngẫu nhiên trên cùng 15 đoạn.
+
+Kết quả ghi vào [kb/eval/results/](../kb/eval/results/) (`retrieval-chinh.md`, `retrieval-chinh.json`), có bảng từng ca.
+Kết quả ngày 2/12/2026, KB `chinh` (MILLING, COOLANT, SAFETY 2.0; 15 đoạn truy xuất được), `retrieval-v2`, ngưỡng 0,15:
+
+| Nhóm | Ca dương | Hit@1 | Recall@3 | **Recall@5** (KTC 95%) | Hit@5 | MRR | Đủ bằng chứng | Ca âm bị chặn | Ngẫu nhiên: Recall@5 / Hit@5 |
+|---|---|---|---|---|---|---|---|---|---|
+| Truy vấn worker, viết tay | 8 | 1,000 | 0,900 | **0,925** (0,825–1,000) | 1,000 | 1,000 | 8/8 | 1/3 | 0,333 / 0,699 |
+| Truy vấn worker, tổ hợp thật | 18 | 0,944 | 0,878 | **0,967** (0,933–1,000) | 1,000 | 0,972 | 18/18 | – | 0,333 / 0,647 |
+| Câu hỏi tự nhiên | 43 | 0,860 | 0,953 | **0,983** (0,953–1,000) | 1,000 | 0,919 | 41/43 | 6/6 | 0,333 / 0,395 |
+
+Tính theo số cảnh báo có từng tổ hợp (52 cảnh báo), Recall@5 của truy vấn thật là 0,954.
+
+**Đọc kết quả:**
+
+- **Mọi ca dương đều có đoạn đúng trong top-5,** gấp khoảng 3 lần xếp hạng ngẫu nhiên. Với truy vấn thật, đoạn đứng
+  đầu là đoạn đúng ở 17/18 tổ hợp.
+- **Phần Recall bị mất chủ yếu ở HDF.** Loại hỏng này có 5 đoạn đúng mà top-5 thường chỉ chứa 4, thiếu COOLANT S2 hoặc
+  MILLING S2.
+- **Hai câu hỏi tự nhiên lấy đúng đoạn nhưng dưới ngưỡng bằng chứng:** Q12 (0,148) và Q22 (0,107). Lý do là câu hỏi dài
+  có nhiều từ không có trong KB, làm loãng độ phủ. Ngưỡng 0,15 được hiệu chỉnh cho truy vấn của worker, không cho câu
+  hỏi tự do. Worker hiện không nhận câu hỏi tự do nên điều này chưa ảnh hưởng hệ thống.
+- **Biên ngưỡng của HDF rất mỏng.** Tổ hợp thật HDF "Nhiệt độ khí, Mô-men xoắn, Độ mòn dụng cụ" (3/52 cảnh báo) có độ phủ
+  0,151, sát ngưỡng 0,15. Nếu thứ tự yếu tố rủi ro của model đổi một chút, các cảnh báo này có thể chuyển sang "thiếu
+  bằng chứng". Tổ hợp này nằm trong cổng CI nên sẽ bị phát hiện, nhưng chỉ khi tổ hợp mới đã được thêm vào bộ ca.
+- **Ca âm của truy vấn worker chỉ chặn được 1/3.** Đây là giới hạn đã biết của cách đo độ phủ thuật ngữ, ghi trong file
+  ca. Ca âm dạng câu hỏi thì cả 6/6 đều dưới ngưỡng.
+
+**Cổng CI:**
+- Mỗi ca dương thuộc hai nhóm truy vấn worker phải có đoạn đúng trong top-5 và đủ bằng chứng.
+- Mỗi nhóm có mức sàn Recall@5 (trong `floors` của file ca, chỉ nâng). Khi tạm nâng sàn lên 0,99 thì test đỏ, nên mức
+  sàn thật sự có tác dụng.
+- File kết quả không có dấu thời gian, nên chỉ đổi khi sổ tay, `Retrieval` hay bộ ca đổi.
+
+**Giới hạn:**
+- Bộ ca do chính nhóm phát triển viết và gán nhãn, một người gán. Câu hỏi dùng từ ngữ gần với sổ tay, nên kết quả
+  nghiêng về lạc quan. Đề yêu cầu "bộ câu hỏi chung": khi có bộ đó, chỉ cần thêm vào file ca với `"set": "cau-hoi"`
+  (hoặc một nhóm mới) mà không phải sửa test.
+- KB nhỏ (15 đoạn), nên Hit@5 gần trần và khó phân biệt hai cách truy xuất gần nhau. Recall@3 và MRR nhạy hơn.
+- Nhãn của truy vấn worker đặt theo loại hỏng, không theo từng cảnh báo. 52 cảnh báo đến từ simulator phát lại AI4I,
+  chưa phải dữ liệu xưởng thật.
 
 ## 6. System (Bậc 5) và System Acceptance (Bậc 6): Playwright trên docker compose
 
@@ -206,6 +281,98 @@ Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
 - Mọi trang bị theo dõi: lỗi JS không bắt được hoặc API trả 5xx làm test đỏ.
 - Token chỉ nằm trong bộ nhớ FE, nên mỗi vai trò đăng nhập qua màn hình; vai trò thứ hai mở bằng fixture `actor(name, device)`.
 
+### 6.1. Độ trễ cảnh báo đầu–cuối (System latency)
+
+Chỉ tiêu của Chủ đề 3: p95 ≤ 2 s từ khi nhận dữ liệu hợp lệ đến khi hiển thị cảnh báo, không tính thời gian LLM tạo brief.
+Phép đo nằm ngoài CI, chạy tay trên stack E2E trong giờ ca:
+
+```bash
+IMAGE_TAG=e2e E2E_KEEP=1 bash qa/e2e/run.sh system -- --list   # dựng và giữ stack E2E ở :8090
+bash qa/e2e/perf/run.sh                                         # 100 mẫu ở mỗi nhịp simulator: 30 s rồi 600 s
+PERF_TAG=fe-ngay bash qa/e2e/perf/run.sh                        # như trên, gắn nhãn phiên vào tên file kết quả
+```
+
+[perf/alert-latency.perf.ts](../qa/e2e/perf/alert-latency.perf.ts) mở màn Cảnh báo của trưởng ca (đã đăng nhập, SSE
+đang mở). Mỗi mẫu, trang gửi một bản ghi HDF hợp lệ qua nginx bằng API key như simulator, lên một máy chưa có cảnh báo
+mở, rồi chờ dòng cảnh báo mới xuất hiện trong bảng. Mọi mốc lấy từ cùng một đồng hồ, `performance.now()` của trang:
+
+- **t0:** gửi `POST /api/ingest`.
+- **Phản hồi ingest:** hot path xong, gồm data contract, ML, bảng quyết định, ghi DB và COMMIT.
+- **SSE:** trình duyệt nhận `reading.ingested` mang mã cảnh báo.
+- **Tải lại:** FE tải lại `machines`, `alerts`, `work-orders`.
+- **Hiển thị:** khung hình đầu tiên có dòng cảnh báo trong DOM.
+
+[perf/run.sh](../qa/e2e/perf/run.sh) thay simulator im lặng của stack E2E bằng simulator chạy đúng nhịp cần đo, với tỉ
+lệ hỏng 2% và lỗi dữ liệu 1% như mặc định. Kết quả từng mẫu nằm trong [qa/e2e/perf/results/](../qa/e2e/perf/results/):
+file `alert-latency-sim-<nhịp>s-<thời điểm>.json` là phiên trước khi sửa FE, file có `-fe-ngay-` là phiên sau.
+
+Đo ngày 2/12/2026 trên máy dev (Docker Desktop, trình duyệt cùng máy), hai phiên: **trước** và **sau** khi sửa lịch tải
+lại của FE (mô tả bên dưới). Mỗi phiên dựng stack E2E mới, rồi đo nhịp 30 s trước, 600 s sau. Mọi mẫu đều đi đường ML
+(`mode = ML`). Phiên "sau" chạy qua 22:00 nên DB của stack E2E được thêm lịch máy và ca trực đêm cho hôm đó (QA-E2E-01).
+
+| Điều kiện | Phiên | p50 | p95 | KTC 95% của p95 | p99 | max | > 2 s |
+|---|---|---|---|---|---|---|---|
+| Simulator 30 s/lượt (chế độ demo, 47 máy; 1,52 bản ghi/s) | trước | 863 ms | 964 ms | 881–2.356 ms | 2.256 ms | 2.356 ms | 3/100 |
+| | **sau** | **49 ms** | **83 ms** | **65–228 ms** | 126 ms | 228 ms | 0/100 |
+| Simulator 600 s/lượt (cấu hình `.env` triển khai; không có lượt gửi nào trong 5 phút đo) | trước | 885 ms | 920 ms | 910–1.194 ms | 1.186 ms | 1.194 ms | 0/100 |
+| | **sau** | **65 ms** | **126 ms** | **107–364 ms** | 159 ms | 364 ms | 0/100 |
+
+KTC của p95 dựa trên thống kê thứ tự, không giả định phân phối. Phân rã theo chặng (p50 / p95, ms; trước → sau):
+
+| Chặng | 30 s | 600 s |
+|---|---|---|
+| Hot path qua nginx (t0 → phản hồi ingest), gồm gọi ML | 21 / 29 → 24 / 50 | 24 / 35 → 27 / 69 |
+| Sự kiện SSE tới trình duyệt, tính từ t0 | 21 / 29 → 25 / 50 | 25 / 34 → 27 / 68 |
+| **FE chờ trước khi tải lại** (SSE → bắt đầu tải lại) | **819 / 867 → ≤ 1 / ≤ 1** | **819 / 828 → ≤ 1 / ≤ 1** |
+| Tải lại ba danh sách | 10 / 19 → 12 / 21 | 20 / 47 → 20 / 33 |
+| Vẽ | 12 / 18 → 10 / 14 | 19 / 25 → 17 / 29 |
+
+**Trước khi sửa** chỉ tiêu đã đạt, nhưng khoảng 95% độ trễ là FE đứng chờ. Mỗi sự kiện SSE đặt lại một bộ hẹn giờ 800 ms
+rồi mới tải lại cả ba danh sách. Debounce này không có giới hạn chờ, nên phần đuôi phụ thuộc vào tải:
+
+- Cả 3 mẫu vượt 2 s ở nhịp 30 s đều trùng lúc simulator gửi lượt 47 máy liền nhau. Bộ hẹn giờ bị đặt lại 41–51 lần, nên
+  FE chỉ tải lại 800 ms sau khi lượt gửi kết thúc.
+- Vì vậy cận trên KTC của p95 (2.356 ms) vượt 2 s: với 100 mẫu chưa loại được khả năng p95 thật vượt chỉ tiêu dưới tải
+  demo. Nhiều máy hơn thì đuôi này còn dài hơn, dù hot path không đổi.
+- Ngay cả khi không tải, mỗi mẫu vẫn có 2 lần đặt lại, do worker soạn brief rồi phát `brief.updated` hai lần.
+
+**Cách sửa** ([fe/src/lib/live-refresh.ts](../fe/src/lib/live-refresh.ts), dùng trong
+[workspace.tsx](../fe/src/app/workspace.tsx)):
+
+- **Sự kiện khẩn thì tải lại ngay.** Sự kiện khẩn là `reading.ingested` có `alertIsNew = true`, `machine.stale` (Watchdog
+  mở cảnh báo mất kết nối) và `alert.updated` chuyển cấp.
+- **Sự kiện khác vẫn gom trong 800 ms**, nhưng không hoãn quá 2 s kể từ sự kiện đầu tiên đang chờ.
+- **Mỗi lúc chỉ có một lượt tải.** Sự kiện đến khi đang tải thì xếp đúng một lượt nữa ngay sau lượt đang chạy. Lượt đang
+  chạy có thể đã đọc trước khi dữ liệu mới được ghi, và hai lượt song song có thể về sai thứ tự.
+- **Chi phí:** một trưởng ca không bao giờ có quá một yêu cầu tải lại đang chạy. Bão cảnh báo (ví dụ Watchdog mở hàng loạt
+  cảnh báo mất kết nối) chỉ gây tối đa 2 lượt tải liên tiếp.
+- **Test:** unit test ở [live-refresh.test.ts](../fe/src/lib/live-refresh.test.ts), gồm đợt sự kiện 25 ms/lần trong 5 s
+  phải tải ở 2 s và 4 s. Test tích hợp ở [api-session.api.test.tsx](../fe/src/test/flows/api-session.api.test.tsx): cảnh
+  báo mới phải hiện trong 500 ms (< 800 ms). Khi tắt nhánh khẩn, test tích hợp này đỏ.
+
+**Sau khi sửa:**
+
+- **p95 giảm 7–12 lần, phần đuôi theo tải biến mất.** Chặng chờ còn ≤ 1 ms và không còn lần đặt lại nào. Cận trên KTC
+  của p95 là 228 ms (30 s) và 364 ms (600 s). Như vậy chỉ tiêu 2 s đạt với độ tin cậy 95%, kể cả dưới tải demo, và còn dư
+  khoảng 5 lần.
+- **Hot path giờ là chặng lớn nhất.** Phiên này hot path chậm hơn ở p95 (29 → 50 ms và 35 → 69 ms). Có hai nguyên nhân
+  nhìn thấy trong dữ liệu từng mẫu, độ lớn đều chỉ vài chục ms:
+  - **Máy đo bị tải ngoài.** Ở nhịp 600 s, các mẫu 20–40 trùng lúc stack dev trên cùng máy được dựng lại (21:38). Trung vị
+    hot path của các mẫu này là 53 ms, phần còn lại là 24–26 ms. Bỏ 21 mẫu này thì p95 đầu–cuối là 89 ms. Bảng trên vẫn giữ
+    con số 126 ms, tức là nghiêng về phía bất lợi.
+  - **Tải lại tranh với phản hồi ingest.** SSE tới trước phản hồi ingest ở 23–24% số mẫu, so với 4–11% trước khi sửa, và
+    đúng ở các mẫu đó phản hồi ingest chậm hơn. Có thể ba yêu cầu tải lại, nay bắt đầu ngay lúc COMMIT, đang tranh tài
+    nguyên với phản hồi ingest. Phép đo phóng đại hiệu ứng này vì cùng một trang vừa gửi ingest vừa tải lại; thực tế thiết
+    bị gửi ingest là máy khác. Mốc hiển thị tính từ SSE, nên không phụ thuộc phản hồi ingest.
+
+**Giới hạn của phép đo:**
+- Trình duyệt và stack cùng một máy, nên chưa tính độ trễ mạng thật.
+- Lượt đo 600 s không gặp lượt gửi nào của simulator, nên thực chất là điều kiện yên tĩnh. Với cấu hình này, lượt gửi
+  khoảng 2 s chỉ chiếm khoảng 0,3% thời gian.
+- Danh sách cảnh báo không phân trang, nên thời gian tải lại tăng theo số cảnh báo trong DB (khoảng 250 khi đo). Có thể
+  vì vậy mà ở cả hai phiên, nhịp 600 s (đo sau nhịp 30 s trên cùng DB, thêm 100 cảnh báo) có chặng tải lại và vẽ chậm hơn.
+- Chỉ đo với một trưởng ca đang mở trang. Chưa đo khi nhiều phiên cùng tải lại một lúc.
+
 ## 7. Quy ước chung
 
 - **Bug tìm được:** viết test tái hiện, ghi vào [qa/BUGS.md](../qa/BUGS.md) với mã `QA-<khu>-<số>`. Test được giữ lại làm hồi quy sau khi bug được sửa.
@@ -218,4 +385,5 @@ Quy ước cho Playwright ([qa/e2e/support/](../qa/e2e/support/)):
 1. ML: đã xong cổng chất lượng, `serve.py`, evaluation runner, bộ dữ liệu lỗi, ca khó, drift, pipeline một lệnh với kho có phiên bản, chọn phiên bản và rollback, file khóa môi trường. Còn lại: chạy theo luồng qua simulator trên stack compose (cảnh báo sai theo đợt, latency, dự phòng khi tắt ML); ràng buộc chéo trong data contract và biên an toàn của ngưỡng chờ nhóm quyết định.
 2. Worker: IT cho `OutboxWorker` với LLM offline (outbox → brief → Guard).
 3. Bậc 6 mở rộng: phân ca và bàn giao ca, chứng chỉ an toàn chặn giao việc (D2, `MA423`), nghỉ phép, công việc thủ công / PM, báo cáo ca.
-4. Bậc 5 phi chức năng: hiệu năng ingest (k6 hoặc Locust qua nginx), quét bảo mật (ZAP baseline) trên stack E2E.
+4. Bậc 5 phi chức năng: độ trễ cảnh báo đầu–cuối đã đo (§6.1); còn lại là thông lượng ingest ở tải cao (k6 hoặc Locust
+   qua nginx) và quét bảo mật (ZAP baseline) trên stack E2E.

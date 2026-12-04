@@ -22,7 +22,7 @@ from sklearn.metrics import average_precision_score, precision_recall_curve
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from . import config, hybrid
+from . import config, datasets, hybrid
 from .data import engineer_features, load_split
 from .policy import build_policy
 from .provenance import git_info, libraries
@@ -197,6 +197,11 @@ def run(output_dir=None, seed=config.RANDOM_STATE, split_path=None):
             "seed": seed,
         },
         "split_source": source,
+        # Mã băm nguyên byte của file dữ liệu đã train; tools/register_model.py đăng ký giá trị này (qua
+        # MANIFEST.json), không băm lại file data lúc đăng ký vì file có thể đã đổi từ khi train.
+        "training_data_sha256": hashlib.sha256(config.DATA_PATH.read_bytes()).hexdigest(),
+        # Định danh trong data/datasets.json; None khi train tay trên file chưa đăng ký (pipeline không cho phép)
+        "dataset_id": (datasets.lookup(config.DATA_PATH) or {}).get("dataset_id"),
         "class_handling": "class_weight balanced (logreg/rf) | balanced sample weights (gb)",
         # Ngưỡng KHÔNG nằm trong model card — xem policy.json (policy_version riêng)
         "policy_file": "policy.json",

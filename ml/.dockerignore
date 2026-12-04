@@ -2,3 +2,5 @@ __pycache__
 .pytest_cache
 reports
 tests
+# Dữ liệu vận hành xuất từ DB (src/extract.py): nội bộ, không cần để phục vụ, không đưa vào image
+data/operational

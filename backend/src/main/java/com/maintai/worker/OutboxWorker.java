@@ -47,7 +47,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Profile("worker")
 public class OutboxWorker {
     private static final Logger log = LoggerFactory.getLogger(OutboxWorker.class);
-    private static final int TOP_K = 5;
 
     static class InputRejected extends Exception {
         InputRejected(String message) {
@@ -67,6 +66,8 @@ public class OutboxWorker {
     private final String password;
     private final ExecutorService llmPool = Executors.newVirtualThreadPerTaskExecutor();
     private volatile boolean running = true;
+    private volatile String digestMismatchLogged;
+    private volatile String kbMismatchLogged;
     private Thread loop;
 
     public OutboxWorker(JdbcTemplate jdbc, TransactionTemplate tx, ObjectMapper json, AppProperties props,
@@ -92,7 +93,14 @@ public class OutboxWorker {
 
     @EventListener(ApplicationReadyEvent.class)
     void start() {
-        log.info("Worker {} khởi động, LLM={}:{}, copilot={}", workerId, llm.provider(), llm.model(), cfg.copilotEnabled());
+        CopilotVersion v = CopilotVersion.of(llm);
+        log.info("Worker {} khởi động, LLM={}:{} digest={}, copilot={} ({}), {}, {}", workerId, llm.provider(), llm.model(),
+                v.digest(), v.version(), cfg.copilotEnabled() ? "bật" : "tắt", Retrieval.VERSION,
+                CopilotEvals.passed(v.version()) ? "đã đánh giá đạt" : "CHƯA có kết quả đánh giá đạt (llm-eval/results)");
+        if (!digestAllowed(v.digest())) {
+            log.error("LLM_MODEL_DIGEST={} nhưng model đang trả lời có digest {}: không gọi LLM, hiển thị checklist chuẩn",
+                    llmCfg.modelDigest(), v.digest());
+        }
         loop = Thread.ofPlatform().name("outbox-worker").start(this::run);
     }
 
@@ -245,6 +253,8 @@ public class OutboxWorker {
         Map<String, Object> kb = jdbc.queryForMap("SELECT version, evidence_threshold FROM kb_versions WHERE status = 'active'");
         String kbVersion = (String) kb.get("version");
         double threshold = ((Number) kb.get("evidence_threshold")).doubleValue();
+        // V012: nội dung KB trong DB phải khớp mã băm đã duyệt và tên kb-<8 hex>; lệch thì không dùng cache, không gọi LLM.
+        List<String> kbProblems = jdbc.queryForList("SELECT unnest(fn_kb_version_problems(?))", String.class, kbVersion);
         List<Retrieval.Chunk> chunks = jdbc.query("""
                 SELECT c.id, c.document_id, c.heading, c.content, d.doc_code, c.section_code
                 FROM kb_version_documents v JOIN kb_documents d ON d.id = v.document_id
@@ -254,7 +264,7 @@ public class OutboxWorker {
                        OR EXISTS (SELECT 1 FROM kb_document_machine_types t WHERE t.document_id = d.id AND t.machine_type_code = ?))""",
                 (rs, i) -> new Retrieval.Chunk(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getString(6)), kbVersion, ctx.machineType());
-        List<Guard.Safety> safety = jdbc.query("""
+        List<BriefStore.Safety> safety = jdbc.query("""
                 SELECT DISTINCT ON (r.ordinal) r.ordinal, c.id AS chunk_id, c.document_id
                 FROM safety_block_rules r
                 JOIN kb_documents d ON d.doc_code = r.doc_code
@@ -262,20 +272,26 @@ public class OutboxWorker {
                 JOIN kb_chunks c ON c.document_id = d.id AND c.section_code = r.section_code AND c.is_safety
                 WHERE r.alert_kind = 'FAILURE_RISK' AND (r.failure_type_code IS NULL OR r.failure_type_code = ?)
                 ORDER BY r.ordinal, (r.failure_type_code IS NULL)""",
-                (rs, i) -> new Guard.Safety(rs.getLong("document_id"), rs.getLong("chunk_id")), kbVersion, ctx.failureType());
+                (rs, i) -> new BriefStore.Safety(rs.getLong("document_id"), rs.getLong("chunk_id")), kbVersion, ctx.failureType());
 
-        List<Retrieval.Hit> hits = Retrieval.search(chunks, Retrieval.buildQuery(ctx.failureType(), ctx.causeLabels()), TOP_K);
+        List<Retrieval.Hit> hits = Retrieval.search(chunks, Retrieval.buildQuery(ctx.failureType(), ctx.causeLabels()),
+                Retrieval.TOP_K);
         double evidence = hits.isEmpty() ? 0 : hits.get(0).coverage();
+        // Khóa cache gồm mọi thứ quyết định nội dung: chữ ký cảnh báo, KB, cách truy xuất và CopilotVersion (prompt,
+        // Guard, model, digest, tham số sinh). Đổi một thứ là nội dung cũ không được phục vụ lại.
+        CopilotVersion copilot = CopilotVersion.of(llm);
+        boolean digestOk = digestAllowed(copilot.digest());
         Map<String, Object> signature = new LinkedHashMap<>();
         signature.put("ft", ctx.failureType());
         signature.put("mt", ctx.machineType());
         signature.put("causes", ctx.causeLabels());
         signature.put("kb", kbVersion);
-        signature.put("prompt", Llm.PROMPT_VERSION);
-        signature.put("llm", llm.provider() + ":" + llm.model());
+        signature.put("retrieval", Retrieval.VERSION);
+        signature.put("copilot", copilot.version());
         String cacheKey = "gen:" + sha256(json.writeValueAsString(signature));
 
-        List<Long> cached = jdbc.queryForList("SELECT id FROM brief_contents WHERE cache_key = ?", Long.class, cacheKey);
+        List<Long> cached = digestOk && kbProblems.isEmpty()
+                ? jdbc.queryForList("SELECT id FROM brief_contents WHERE cache_key = ?", Long.class, cacheKey) : List.of();
         Long contentId = cached.isEmpty() ? null : cached.get(0);
         String status = contentId != null ? "READY" : null;
         // Khi dùng checklist chuẩn: fallbackReason là chi tiết kỹ thuật (chỉ ghi log), notice là lý do viết cho KTV
@@ -287,6 +303,22 @@ public class OutboxWorker {
         if (contentId == null && !cfg.copilotEnabled()) {
             fallbackReason = "Copilot đang tắt (COPILOT_ENABLED=false); hiển thị checklist chuẩn.";
             notice = "Trợ lý AI đang tắt.";
+        } else if (contentId == null && !kbProblems.isEmpty()) {
+            fallbackReason = "KB " + kbVersion + " lệch bản đã duyệt (" + String.join("; ", kbProblems)
+                    + "); hiển thị checklist chuẩn.";
+            notice = "Sổ tay đang dùng không khớp bản đã duyệt, trợ lý AI tạm không soạn hướng dẫn.";
+            if (!kbVersion.equals(kbMismatchLogged)) {
+                kbMismatchLogged = kbVersion;
+                log.error(fallbackReason);
+            }
+        } else if (contentId == null && !digestOk) {
+            fallbackReason = "Model LLM có digest " + copilot.digest() + ", khác LLM_MODEL_DIGEST " + llmCfg.modelDigest()
+                    + "; hiển thị checklist chuẩn.";
+            notice = "Mô hình AI đang chạy khác bản đã được đánh giá.";
+            if (!String.valueOf(copilot.digest()).equals(digestMismatchLogged)) {
+                digestMismatchLogged = String.valueOf(copilot.digest());
+                log.error(fallbackReason);
+            }
         } else if (contentId == null && evidence < threshold) {
             // Yêu cầu 2.3: không đủ bằng chứng thì thông báo và chuyển sang kiểm tra thủ công (checklist chuẩn).
             fallbackStatus = "INSUFFICIENT_EVIDENCE";
@@ -305,7 +337,9 @@ public class OutboxWorker {
                     notice = "Mọi bước do AI soạn đều không qua được bước kiểm tra nội dung.";
                 } else {
                     int ms = (int) ((System.nanoTime() - t0) / 1_000_000);
-                    contentId = tx.execute(s -> Guard.saveGenerated(jdbc, cacheKey, kbVersion, out, verdict, hits, safety, ms));
+                    String genParams = json.writeValueAsString(llm.params());
+                    contentId = tx.execute(s -> BriefStore.saveGenerated(jdbc, cacheKey, kbVersion, copilot, Retrieval.VERSION,
+                            genParams, out, verdict, hits, safety, ms));
                     status = "READY";
                 }
             } catch (TimeoutException e) {
@@ -337,7 +371,7 @@ public class OutboxWorker {
                                                  AND (failure_type_code = ? OR code = 'CHK-GENERAL')
                                                ORDER BY (failure_type_code IS NOT DISTINCT FROM ?) DESC, id LIMIT 1)
                         ORDER BY i.ordinal""", String.class, ctx.failureType(), ctx.failureType());
-                cid = Guard.saveStatic(jdbc,
+                cid = BriefStore.saveStatic(jdbc,
                         "static:" + (ctx.failureType() == null ? "NONE" : ctx.failureType()) + "|" + kbVersion + "|" + Llm.PROMPT_VERSION,
                         kbVersion, "Checklist chuẩn cho nguy cơ " + name + ".", checklist,
                         "Hướng dẫn từ sổ tay chưa được tạo cho cảnh báo này; làm theo checklist chuẩn và quy định an toàn.", safety);
@@ -350,6 +384,12 @@ public class OutboxWorker {
             return st;
         });
         return finalStatus + (fallbackReason == null ? "" : " — " + fallbackReason);
+    }
+
+    /** Chưa ghim digest thì chấp nhận mọi model; đã ghim thì model đang trả lời phải có đúng digest đó. */
+    boolean digestAllowed(String actual) {
+        String pinned = llmCfg.modelDigest() == null ? "" : llmCfg.modelDigest().trim().replaceFirst("^sha256:", "");
+        return pinned.isEmpty() || pinned.equals(actual);
     }
 
     private static String sha256(String s) throws Exception {

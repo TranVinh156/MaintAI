@@ -19,11 +19,23 @@ import java.util.Set;
  * Độ phủ của đoạn tốt nhất được so với kb_versions.evidence_threshold: không đủ bằng chứng thì không gọi LLM.
  */
 public final class Retrieval {
+    /**
+     * Phiên bản cách truy xuất (truy vấn theo loại hỏng, BM25, độ phủ, RRF, top-k): vào khóa cache và cột
+     * brief_contents.retrieval_version. CopilotVersionTest ghim mã băm của file này theo tên phiên bản.
+     */
+    public static final String VERSION = "retrieval-v2";
+    static final int TOP_K = 5;
+
+    /**
+     * Truy vấn theo loại hỏng, viết bằng thuật ngữ bảo trì thông dụng (retrieval-v2). Bản v1 dùng đúng từ của bộ sổ tay
+     * mẫu ("chênh lệch nhiệt độ quy trình và nhiệt độ khí"), nên trên sổ tay thật độ phủ chỉ 0,07 đến 0,15 dù xếp hạng
+     * đúng. Đổi truy vấn thì chạy KbRetrievalEvalTest (kb/eval/retrieval.json) và hiệu chỉnh lại ngưỡng bằng chứng.
+     */
     static final Map<String, String> FAILURE_QUERY = Map.of(
-            "TWF", "mòn dụng cụ độ mòn dụng cụ cắt mép cắt thay dụng cụ",
-            "HDF", "tản nhiệt làm mát nhiệt độ quy trình nhiệt độ khí chênh lệch nhiệt độ tốc độ quay",
-            "PWF", "công suất trục chính mô-men xoắn tốc độ quay động cơ dây đai",
-            "OSF", "quá tải ứng suất tích luỹ mô-men xoắn mòn dụng cụ lượng ăn dao");
+            "TWF", "mòn dao mòn dụng cụ cắt dao cùn mép cắt mài dao",
+            "HDF", "tản nhiệt quá nhiệt làm mát dung dịch làm mát dầu cắt nhiệt tốc độ quay",
+            "PWF", "công suất máy quay dao tốc độ dây đai puly nguồn điện",
+            "OSF", "quá tải lực cắt lượng chạy dao chiều sâu cắt mòn dao rung");
     private static final double K1 = 1.5;
     private static final double B = 0.75;
     private static final int RRF_K = 60;
@@ -53,9 +65,14 @@ public final class Retrieval {
         return out;
     }
 
+    /**
+     * Truy vấn = mô tả loại hỏng + các yếu tố rủi ro mô hình báo. Không rõ loại hỏng thì chỉ dùng yếu tố rủi ro: câu
+     * mặc định kiểu "kiểm tra tổng quát thông số vận hành" (v1) khớp mọi đoạn, làm câu hỏi KB không trả lời được vẫn
+     * vượt ngưỡng bằng chứng (ca âm trong kb/eval/retrieval.json).
+     */
     public static String buildQuery(String failureType, List<String> causeLabels) {
-        String base = FAILURE_QUERY.getOrDefault(failureType == null ? "" : failureType, "kiểm tra tổng quát thông số vận hành");
-        return base + " " + String.join(" ", causeLabels);
+        String base = FAILURE_QUERY.getOrDefault(failureType == null ? "" : failureType, "");
+        return (base + " " + String.join(" ", causeLabels)).strip();
     }
 
     public static List<Hit> search(List<Chunk> chunks, String query, int k) {

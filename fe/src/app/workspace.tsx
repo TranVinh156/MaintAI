@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { api, apiConfigured, setAccessToken } from '@/api';
 import type { Alert, BackendRole, MaintenanceBriefPayload, MaintenanceReference, Priority, Role, WorkOrder } from '@/domain';
 import { ALL_AREAS, DEFAULT_AREA } from '@/lib/constants';
+import { createRefreshScheduler, isUrgentEvent } from '@/lib/live-refresh';
 import { defaultChecklist, initialAlerts, initialMachines, initialMaintenanceBrief, initialWork } from '@/mocks/demo-data';
 
 export type Page = 'overview' | 'alerts' | 'alert-detail' | 'checklist' | 'history' | 'tasks' | 'task-detail' | 'monitor'
@@ -105,21 +106,22 @@ function useWorkspaceState() {
     api.getMyProfile().then(p => { setUserId(p.id); setUserName(p.fullName); }).catch(() => undefined);
   }, [role]);
 
+  // Cảnh báo mới hiện ngay; sự kiện khác được gom lại (lịch tải lại: src/lib/live-refresh.ts).
   useEffect(() => {
     if (!role || !apiConfigured) return;
-    let timer: number | undefined;
-    const refresh = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        setDataVersion(v => v + 1);
-        Promise.all([api.getMachines(), api.getAlerts(), api.getWorkOrders()])
-          .then(([nextMachines, nextAlerts, nextOrders]) => { setMachines(nextMachines); setAlerts(nextAlerts); setOrders(nextOrders); })
-          .catch(() => undefined);
-      }, 800);
-    };
+    let active = true;
+    const scheduler = createRefreshScheduler(() => {
+      setDataVersion(v => v + 1);
+      return Promise.all([api.getMachines(), api.getAlerts(), api.getWorkOrders()])
+        .then(([nextMachines, nextAlerts, nextOrders]) => {
+          if (!active) return;
+          setMachines(nextMachines); setAlerts(nextAlerts); setOrders(nextOrders);
+        });
+    });
     const source = new EventSource(api.eventsUrl());
-    REFRESH_EVENTS.forEach(type => source.addEventListener(type, refresh));
-    return () => { window.clearTimeout(timer); source.close(); };
+    REFRESH_EVENTS.forEach(type => source.addEventListener(type, event =>
+      scheduler.notify(isUrgentEvent(type, (event as MessageEvent).data))));
+    return () => { active = false; scheduler.stop(); source.close(); };
   }, [role]);
 
   const currentAlert: Alert | undefined = alerts.find(a => a.id === alertId) ?? alerts[0];

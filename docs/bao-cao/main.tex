@@ -1,0 +1,720 @@
+% Báo cáo bài tập lớn INT3417_1 — Nhóm 7 — MaintAI
+% Biên dịch: pdflatex main.tex (chạy 2 lần để có mục lục và tổng số trang)
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[utf8]{vietnam}
+\usepackage[margin=1in,headheight=15.2pt]{geometry}
+\usepackage{multicol}
+\usepackage{float}
+\usepackage{placeins}   % \FloatBarrier: bảng của mục 4 không trôi sang mục 5
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array,multirow,makecell}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- Bố cục ----------
+\titleformat{\section}{\Large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6ex plus .6ex minus .2ex}{0.8ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .5ex minus .2ex}{0.6ex plus .2ex}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\bfseries Thiết kế và Triển khai các Hệ thống Ứng dụng Học máy}
+\fancyfoot[R]{Trang \thepage{} / \pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\captionsetup{labelsep=colon,skip=4pt}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4ex plus 0.2ex}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcommand{\tablefont}{\small\renewcommand{\arraystretch}{1.04}}
+\newcommand{\code}[1]{\texttt{#1}}
+\makeatletter
+\newcommand{\compacttoc}{\@starttoc{toc}}
+\makeatother
+
+\begin{document}
+
+% ================= TRANG BÌA =================
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \draw[line width=2.6pt] ([shift={(0.78in,-0.78in)}]current page.north west)
+        rectangle ([shift={(-0.78in,0.78in)}]current page.south east);
+  \draw[line width=0.8pt] ([shift={(0.86in,-0.86in)}]current page.north west)
+        rectangle ([shift={(-0.86in,0.86in)}]current page.south east);
+\end{tikzpicture}
+\centering
+\vspace*{0.2cm}
+{\large\bfseries ĐẠI HỌC QUỐC GIA HÀ NỘI\\[3pt] TRƯỜNG ĐẠI HỌC CÔNG NGHỆ\par}
+\vspace{0.9cm}
+\includegraphics[width=3.6cm]{figures/logo-uet.png}\par
+\vspace{1.3cm}
+{\large\bfseries BÁO CÁO BÀI TẬP LỚN\par}
+\vspace{1.1cm}
+{\large\bfseries ĐỀ TÀI: PREDICTIVE MAINTENANCE \& TECHNICIAN\\[2pt] COPILOT\par}
+\vspace{1.6cm}
+{\large
+\begin{tabular}{@{}L{5.3cm}L{5.6cm}l@{}}
+\textbf{Giảng viên hướng dẫn:} & Nguyễn Văn Sơn & \\[9pt]
+\textbf{Môn học:} & \multicolumn{2}{l}{Thiết kế và Triển khai các} \\[3pt]
+ & \multicolumn{2}{l}{Hệ thống Ứng dụng Học máy} \\[9pt]
+\textbf{Mã lớp:} & INT3417\_1 & \\[9pt]
+\textbf{Nhóm:} & Nhóm 7 & \\[9pt]
+\textbf{Sinh viên thực hiện:} & Đặng Châu Anh & 23021461 \\[3pt]
+ & Vũ Thị Kim Chi & 23021489 \\[3pt]
+ & Lê Quang Miền & 23021621 \\[3pt]
+ & Trần Văn Vinh & 23021749 \\
+\end{tabular}\par}
+\vfill
+{\bfseries HÀ NỘI -- 2026\par}
+\vspace{0.5cm}
+\end{titlepage}
+
+% ================= MỤC LỤC =================
+% Mục lục hai cột chung trang với phần đầu nội dung để giữ báo cáo trong 10 trang (không tính bìa).
+\pagenumbering{arabic}
+{\large\bfseries Mục lục\par}
+\vspace{0.6ex}
+{\small\setcounter{tocdepth}{1}
+\begin{multicols}{2}
+\compacttoc
+\end{multicols}}
+\vspace{-1ex}\noindent\rule{\textwidth}{0.4pt}
+
+\begin{center}
+{\Large\bfseries PREDICTIVE MAINTENANCE \& TECHNICIAN COPILOT}
+\end{center}
+
+% =====================================================================
+\section{Problem \& Requirements}
+% =====================================================================
+
+\subsection{Bài toán và mục tiêu}
+
+Xây dựng hệ thống \textbf{AI-assisted Maintenance} hỗ trợ kỹ thuật viên theo dõi tình trạng thiết bị công nghiệp,
+nhận diện nguy cơ hỏng hóc và ra quyết định kiểm tra, bảo trì. Hệ thống kết hợp \textbf{ML non-generative} (phân loại
+nhị phân \textit{Machine Failure} trên AI4I 2020, kèm risk score), \textbf{LLM + Retrieval} (tạo checklist kiểm tra có
+trích dẫn từ maintenance manual) và \textbf{human oversight} (mọi quyết định bảo trì do con người đưa ra).
+
+Hệ thống \textbf{không cần cảnh báo realtime}: đầu ra cần thiết là trạng thái \textit{máy có vấn đề, có thể hỏng, cần
+kiểm tra}; hệ thống ưu tiên \textbf{không bỏ sót} máy sắp hỏng và chấp nhận tỷ lệ cảnh báo sai có kiểm soát. Giá trị
+mong muốn: phát hiện sớm bất thường, ưu tiên thứ tự kiểm tra hợp lý, giảm thời gian tra cứu tài liệu.
+
+\textbf{Người dùng:} kỹ thuật viên bảo trì và trưởng ca (chính); quản lý sản xuất, quản trị viên, kỹ sư ML/MLOps (liên
+quan); người vận hành máy và các bộ phận phụ thuộc (chịu tác động).
+
+\textbf{Giả định:} khách hàng là công ty dịch vụ bảo trì hoặc nhà máy CNC vừa và nhỏ với 50–100 máy, 20 người dùng (4
+trưởng ca, 16 kỹ thuật viên); máy chạy 16 giờ/ngày chia 4 ca; sensor gửi dữ liệu 10 phút/lần; hệ thống là một phần của
+ERP; số máy có thể tăng 3–4 lần trong 5 năm.
+
+\subsection{Phạm vi}
+
+Bảng~\ref{tab:phamvi} xác định ranh giới: hệ thống chỉ hỗ trợ con người quyết định, không điều khiển thiết bị.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Phạm vi của hệ thống}
+\label{tab:phamvi}
+\begin{tabularx}{\textwidth}{YY}
+\toprule
+\textbf{Trong phạm vi} & \textbf{Ngoài phạm vi} \\
+\midrule
+Tiếp nhận dữ liệu cảm biến từ dataset hoặc sensor simulator & Điều khiển trực tiếp thiết bị, PLC hoặc actuator \\
+Kiểm tra tính hợp lệ và chất lượng dữ liệu đầu vào & Tự động dừng/khởi động máy hoặc thao tác bảo trì \\
+Sử dụng ML để nhận diện trạng thái hỏng hóc và đánh giá rủi ro & Dự đoán thời điểm hỏng hoặc Remaining Useful Life (RUL) \\
+Hiển thị trạng thái thiết bị và cảnh báo trên dashboard & Bắt buộc dự đoán chính xác từng loại hỏng hóc \\
+Kỹ thuật viên tiếp nhận, xử lý, cập nhật trạng thái cảnh báo & Tự động đặt mua vật tư, phụ tùng, tối ưu lịch sản xuất \\
+RAG/LLM cung cấp thông tin, checklist từ maintenance manual & Chứng minh giảm downtime, chi phí bảo trì trong nhà máy thực tế \\
+Ghi nhận phản hồi, lịch sử cảnh báo để truy vết & Triển khai hệ thống an toàn công nghiệp thực tế \\
+Hỗ trợ giám sát dữ liệu, chất lượng mô hình và trạng thái hệ thống & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Yêu cầu chính}
+
+Yêu cầu chức năng ở Bảng~\ref{tab:fr}; tiêu chí chất lượng đo được ở Bảng~\ref{tab:tieuchi}, đối chiếu lại ở mục 4.3.
+
+\textbf{Tải hệ thống.} Lượng request read không đáng kể (5 người/ca); tải chủ yếu là request write từ sensor (dữ liệu
+đo, dự đoán, checklist): $\frac{16\times 60}{10}\times(50\text{–}100)\approx 5\,000\text{–}10\,000$ request/ngày, tức
+50–100 request mỗi 10 phút. Dữ liệu phải \textbf{ghi xong trước lần gửi tiếp theo} của sensor và thống nhất với các phân
+hệ ERP khác (kế toán, nhân sự).
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Yêu cầu chức năng}
+\label{tab:fr}
+\begin{tabularx}{\textwidth}{lY}
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} \\
+\midrule
+FR-01 & Tiếp nhận dữ liệu sensor, kiểm tra schema, kiểu, giá trị thiếu/bất hợp lệ trước khi inference \\
+FR-02 & ML dự đoán Normal/Failure, trả risk score và phiên bản mô hình \\
+FR-03 & Tạo cảnh báo theo chính sách ngưỡng, hoạt động độc lập với LLM \\
+FR-04 & Dashboard thiết bị, cảm biến, trạng thái dữ liệu, kết quả ML và cảnh báo \\
+FR-05 & Vòng đời cảnh báo: tạo, ACK, xử lý, đánh dấu sai, giải quyết, chuyển cấp; hạn chế trùng lặp \\
+FR-06 & RAG/LLM tạo Maintenance Brief/checklist có căn cứ và nguồn tham chiếu \\
+FR-07 & Kỹ thuật viên xác nhận/từ chối khuyến nghị, ghi chú, phản hồi kết quả thực tế \\
+FR-08 & Xử lý an toàn khi dữ liệu, ML, LLM/API lỗi; không coi trạng thái lỗi là Normal \\
+FR-09 & Ghi nhận input, dự đoán, phiên bản model/chính sách/tài liệu, lịch sử và thao tác để truy vết \\
+FR-10 & Xác thực, phân quyền, bảo vệ dữ liệu và API key; không điều khiển thiết bị thật \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Tiêu chí chất lượng chính}
+\label{tab:tieuchi}
+\begin{tabularx}{\textwidth}{lY}
+\toprule
+\textbf{Khía cạnh} & \textbf{Tiêu chí} \\
+\midrule
+Phát hiện hỏng hóc & Recall$_{\text{failure}}\ge 0{,}85$, Precision$_{\text{failure}}\ge 0{,}50$ trên test set; ngưỡng chọn trên validation \\
+Dữ liệu và cảnh báo & 100\% dữ liệu sai nghiêm trọng bị phát hiện; cảnh báo vẫn hiển thị khi LLM không khả dụng \\
+LLM & 100\% checklist có hành động kèm nguồn; $\ge 90\%$ khuyến nghị có căn cứ \\
+Độ trễ & p95 $\le 2$\,s từ khi nhận dữ liệu đến khi hiển thị cảnh báo (không tính LLM) \\
+Truy vết, an toàn & Mọi cảnh báo truy được về input và phiên bản model; không tự động điều khiển máy \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{System Architecture \& Design}
+% =====================================================================
+
+\subsection{Kiến trúc tổng thể}
+
+Hệ thống gồm mười thành phần, chia thành hai luồng chạy độc lập (Hình~\ref{fig:kientruc}): \textbf{luồng dữ liệu từ
+sensor} (bước 1–9) xử lý từng bản ghi cảm biến, và \textbf{luồng Maintenance Brief} (bước 10–15) sinh checklist bảo trì
+bằng LLM. Hai luồng chỉ gặp nhau ở Database.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/kien-truc.png}
+\caption{Kiến trúc tổng thể của hệ thống}
+\label{fig:kientruc}
+\end{figure}
+
+\textbf{Luồng dữ liệu từ sensor (bước 1–9).} Bản ghi đi qua Nginx tới Server; Server kiểm tra dữ liệu, gọi ML Component
+lấy điểm rủi ro và nhãn, gộp với dữ liệu cảm biến rồi đẩy qua Nginx tới thiết bị của kỹ thuật viên và trưởng ca. Xác nhận
+của trưởng ca đi ngược lại; Server lưu dữ liệu, dự đoán và xác nhận vào Database.
+
+\textbf{Luồng Maintenance Brief (bước 10–15).} Với trường hợp cần cảnh báo, Database ghi yêu cầu vào \textit{Outbox} (một
+bảng lưu event cho Worker). Worker đọc yêu cầu, tìm đoạn sổ tay liên quan (RAG) và gửi cùng cảnh báo tới LLM; checklist
+LLM sinh ra chỉ được lưu sau khi qua Guard. Server đọc checklist từ Database và trả về thiết bị qua Nginx.
+
+\subsection{Các thành phần}
+
+Bảng~\ref{tab:thanhphan} tóm tắt vai trò của từng thành phần trong Hình~\ref{fig:kientruc}.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Vai trò của các thành phần}
+\label{tab:thanhphan}
+\begin{tabularx}{\textwidth}{lY}
+\toprule
+\textbf{Thành phần} & \textbf{Vai trò} \\
+\midrule
+Sensor simulator & Phát bản ghi cảm biến (dữ liệu AI4I) tới Nginx \\
+Nginx & Cổng vào duy nhất: kiểm tra truy cập, chuyển request tới Server; chuyển dữ liệu, cảnh báo tới thiết bị người dùng và nhận xác nhận của trưởng ca \\
+Server & Kiểm tra tính hợp lệ của dữ liệu, gọi ML Component, gộp dữ liệu cảm biến với kết quả ML; lưu và đọc dữ liệu từ Database \\
+ML Component & Mô hình phân loại Normal/Failure; trả điểm rủi ro và nhãn \\
+Device & Thiết bị của kỹ thuật viên và trưởng ca: xem dữ liệu, cảnh báo, checklist; gửi xác nhận \\
+Database & Lưu dữ liệu cảm biến, kết quả dự đoán, xác nhận của trưởng ca, đoạn sổ tay bảo trì và checklist; ghi yêu cầu cảnh báo sang Outbox \\
+Outbox & Bảng trong Database lưu các event mà Worker cần xử lý \\
+Worker \& RAG & Đọc yêu cầu từ Outbox và kiểm tra tính hợp lệ (input check); truy xuất đoạn sổ tay liên quan; gửi cảnh báo kèm đoạn sổ tay tới LLM \\
+LLM & Sinh checklist kiểm tra từ cảnh báo và đoạn sổ tay \\
+Guard & Kiểm tra đầu ra của LLM (output check); chỉ lưu checklist đạt kiểm tra vào Database \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Quyết định thiết kế}
+
+Bảng~\ref{tab:quyetdinh} nêu các quyết định ảnh hưởng tới toàn hệ thống và lý do chọn.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Các quyết định thiết kế quan trọng}
+\label{tab:quyetdinh}
+\begin{tabularx}{\textwidth}{L{2.6cm}Y}
+\toprule
+\textbf{Quyết định} & \textbf{Lý do} \\
+\midrule
+Kiến trúc monolith & Hệ thống không cần realtime và yêu cầu sự đồng nhất cao, nên dùng monolith để đảm bảo nhất quán về dữ liệu. \\
+Một server duy nhất, đủ cho mở rộng & Tiết kiệm chi phí. Tải hiện tại khoảng 5\,000–10\,000 request/ngày; khi quy mô tăng 4 lần trong 5 năm (khoảng 400 máy), tải tối đa khoảng 38\,400 request/ngày, tức 400 request/10 phút (trung bình dưới 1 request/giây, đỉnh vài request/giây). Mỗi bản ghi chỉ cần xử lý xong trước lần gửi tiếp theo của sensor (10 phút), nên một máy chủ vẫn đủ. \\
+Tách luồng LLM qua Outbox & Cảnh báo phải hoạt động độc lập với LLM (FR-03). Cảnh báo đến người dùng ngay ở luồng chính (bước 1–9); yêu cầu sinh checklist chỉ được ghi vào Outbox để Worker xử lý ở luồng riêng, nên LLM chậm hoặc lỗi không làm mất hay trì hoãn cảnh báo. Outbox nằm trong cùng Database nên yêu cầu không bị mất giữa chừng. \\
+Kiểm soát đầu ra LLM & LLM là thành phần duy nhất có thể sai mà không kiểm chứng được, nên thêm hai lớp kiểm soát. \textbf{Input check} (Worker \& RAG): kiểm tra dữ liệu nhận từ Outbox có hợp lệ không. \textbf{Output check} (Guard): thêm các chỉ dẫn an toàn bắt buộc vào đầu ra, phát hiện các trường hợp bị thiếu và kiểm tra trường hợp timeout. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Implementation}
+% =====================================================================
+
+\subsection{Mô hình ML}
+
+\textbf{Dữ liệu và đặc trưng.} AI4I 2020 gồm 10\,000 bản ghi, chỉ 3,39\% là hỏng. Dữ liệu được chia phân tầng
+train/validation/test theo tỷ lệ 60/20/20 với seed cố định 42. Mô hình và ngưỡng chỉ được chọn trên validation; test chỉ
+dùng để báo cáo. Cột nhãn và định danh bị cấm làm đầu vào (có test kiểm rò rỉ nhãn). Nhóm thêm 4 đặc trưng vật lý tính từ
+đầu vào: công suất, chênh lệch nhiệt độ, ứng suất (mô-men $\times$ độ mòn) và tỷ lệ ứng suất so với giới hạn theo Type.
+
+\textbf{Chọn mô hình.} Ba mô hình được huấn luyện cùng đặc trưng và cùng protocol; mất cân bằng lớp được xử lý bằng trọng
+số lớp cân bằng (Bảng~\ref{tab:chonmh}). Gradient Boosting được chọn vì có PR-AUC cao nhất trên validation.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{So sánh mô hình trên tập validation}
+\label{tab:chonmh}
+\begin{tabularx}{\textwidth}{lcY}
+\toprule
+\textbf{Mô hình} & \textbf{PR-AUC (val)} & \textbf{Nhận xét} \\
+\midrule
+Logistic Regression (baseline) & 0,438 & Không biểu diễn được quan hệ AND/OR phi tuyến của các loại hỏng \\
+Random Forest & 0,862 & \code{class\_weight='balanced'} \\
+\textbf{Gradient Boosting (chọn)} & \textbf{0,874} & Trọng số mẫu cân bằng, siêu tham số chọn trên lưới nhỏ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Chọn ngưỡng và tách policy.} Ngưỡng cảnh báo là giá trị cao nhất trên validation mà vẫn đạt recall $\ge 0{,}85$:
+mức \textit{INSPECT} 0,5551 (val recall 0,853, precision 0,580) và mức \textit{WATCH} 0,3121 (val recall $\ge 0{,}95$).
+Mô hình chỉ trả \code{risk\_score} và \code{model\_version}; ngưỡng nằm trong file policy có \code{policy\_version}
+riêng. Nhờ vậy đổi ngưỡng là một quyết định vận hành, không phải phát hành lại mô hình. Nếu phiên bản mô hình không khớp
+với policy đang dùng, Server báo \code{POLICY\_MODEL\_MISMATCH} và chuyển sang Rule Engine. Ngoài ra có 4 bộ phân loại phụ
+dự đoán loại hỏng (TWF, HDF, PWF, OSF) để gợi ý chỗ cần kiểm tra; chức năng này không thay thế phân loại nhị phân.
+
+\textbf{Hybrid luật và ML.} Luật vật lý làm lưới an toàn cho mô hình theo một bảng quyết định có phiên bản riêng
+(\code{maintai-hybrid-57cc692f}), áp ở Server theo thứ tự: điểm ML $\ge$ ngưỡng INSPECT $\to$ INSPECT; luật lõi
+HDF/PWF/OSF kích hoạt $\to$ INSPECT; điểm $\ge$ ngưỡng WATCH $\to$ WATCH; dao trong cửa sổ mòn 200–240 phút và điểm $\ge$
+cổng TWF 0,2 (chọn trên validation) $\to$ WATCH; còn lại NORMAL; bản ghi vi phạm data contract $\to$ UNRELIABLE. Cửa sổ
+mòn dao chỉ lên WATCH vì đưa vào INSPECT làm precision rơi xuống 0,29–0,37. Mỗi dự đoán ghi \code{decision\_version} và
+nguồn cảnh báo (\code{ML}, \code{RULE}, \code{RULE\_TWF}).
+
+\subsection{LLM và RAG (Maintenance Brief)}
+
+\begin{itemize}
+\item \textbf{Knowledge base.} Ba tài liệu công khai được phép dùng lại, nhóm dịch sát nghĩa sang tiếng Việt: TC 9-524
+\textit{Fundamentals of Machine Tools} (an toàn và bảo trì máy phay), sổ tay dung dịch gia công kim loại của OSHA và
+quy định khóa/treo thẻ 29 CFR 1910.147 (LOTO). KB gồm 15 đoạn truy xuất được và các đoạn an toàn; mỗi đoạn ghi số trang
+gốc để KTV đối chiếu.
+\item \textbf{Truy xuất.} Truy vấn dựng từ loại hỏng và các yếu tố rủi ro mô hình báo. Xếp hạng bằng BM25 trên unigram
+và bigram âm tiết, kết hợp độ phủ thuật ngữ có trọng số IDF bằng Reciprocal Rank Fusion, lấy top-5. Độ phủ của đoạn đầu
+dưới ngưỡng bằng chứng 0,15 thì không gọi LLM, brief ghi \code{INSUFFICIENT\_EVIDENCE}. KB nhỏ nên không cần chỉ mục vector.
+\item \textbf{LLM.} \code{qwen3.5:9b} chạy local bằng Ollama trên GPU (RTX 5060 Ti 16 GB) qua API kiểu OpenAI, nên dữ
+liệu không rời máy chủ. Đầu ra là JSON theo schema (tóm tắt, tối đa 5 bước, điều chưa chắc chắn), mỗi bước phải trích
+nhãn đoạn. Prompt \code{brief-v3} buộc chỉ dùng đoạn được cung cấp, viết bằng chính từ ngữ của đoạn, không đưa con số
+ngoài đoạn, không khẳng định nguyên nhân, không tự viết bước an toàn.
+\item \textbf{Guard.} Mỗi bước phải trích đoạn thuộc top-5, không có con số ngoài đoạn, không khẳng định (``chắc chắn'',
+``100\%''), không gợi ý bỏ qua an toàn; động từ thao tác phải có trong đoạn. Khối an toàn LOTO/PPE được chèn
+\textbf{nguyên văn} từ sổ tay, LLM không sinh phần này. Không còn bước nào đạt, LLM quá hạn 90\,s hoặc lỗi thì KTV thấy
+checklist chuẩn (\code{FALLBACK}) kèm lý do.
+\item \textbf{Phiên bản và cache.} \code{copilot\_version} băm prompt, Guard, model, digest trọng số và tham số sinh; cùng
+phiên bản KB và cách truy xuất, nó là khóa cache của brief. CI đỏ nếu prompt hay Guard đổi mà chưa có kết quả đánh giá đạt.
+\end{itemize}
+
+\subsection{Tích hợp hệ thống}
+
+\textbf{Công nghệ.} Server và Worker: Java 21, Spring Boot 3.4, một image chạy theo bốn vai trò (\code{api},
+\code{worker}, \code{simulator}, \code{seed}). ML Component: Python, FastAPI, scikit-learn 1.6.1. Database: PostgreSQL
+16. Giao diện: React 19 + TypeScript, màn trưởng ca trên máy tính và màn KTV trên điện thoại (đăng nhập bằng OTP).
+
+\textbf{Hot path (bước 1–10).} Một bản ghi cảm biến đi qua các bước sau trong Server:
+\begin{itemize}
+\item \textbf{Data contract:} kiểm tra schema, kiểu, giá trị thiếu, giới hạn vật lý. Không tự điền giá trị: trường lỗi để
+NULL, bản ghi bị gắn mức \code{INVALID}/\code{SUSPECT} và vẫn được lưu nguyên văn làm bằng chứng.
+\item \textbf{Gọi ML ngoài transaction} với timeout 1,5\,s, để không giữ kết nối DB khi chờ mạng. Rule Engine chạy song
+song theo bảng quyết định hybrid; khi ML lỗi hoặc bị tắt, Rule Engine thay thế và máy hiện \code{DEGRADED}, không bao giờ
+là bình thường.
+\item \textbf{Ghi trong một transaction:} bản ghi, dự đoán, giải thích, trạng thái máy và cảnh báo được lưu cùng lúc hoặc
+không ghi gì. Ingest idempotent theo cặp (máy, số thứ tự), nên simulator gửi lại không tạo bản ghi trùng.
+\item \textbf{Cảnh báo và Outbox:} mỗi máy chỉ có tối đa một cảnh báo đang mở cho mỗi loại (khử trùng lặp, FR-05). Cảnh
+báo nguy cơ hỏng mới kích hoạt trigger trong DB tạo yêu cầu brief vào Outbox (bước 10).
+\end{itemize}
+
+\textbf{Đẩy dữ liệu tới người dùng.} Sau khi transaction commit, DB phát \code{NOTIFY}; Server nghe kênh này và đẩy sự
+kiện qua SSE tới thiết bị đang mở. Sự kiện khẩn (cảnh báo mới, mất kết nối, chuyển cấp) làm giao diện tải lại ngay; sự
+kiện khác được gom lại tối đa 2\,s. Không cần message broker: nếu mất kết nối SSE, dữ liệu không mất vì giao diện tải lại
+qua REST. Một tác vụ nền (Watchdog) đánh dấu máy trong ca mà không gửi dữ liệu quá hạn là mất kết nối và tạo cảnh báo
+\code{CONNECTION\_LOST}.
+
+\textbf{Phân quyền ở tầng DB.} Worker chạy bằng vai trò DB riêng (\code{maintai\_worker}): không ghi được bảng cảnh báo
+và không đọc được bảng người dùng, nên lỗi ở luồng LLM không thể làm sai lệch cảnh báo (FR-03, FR-10).
+
+% =====================================================================
+\section{Evaluation \& Testing}
+% =====================================================================
+
+\subsection{Đánh giá mô hình ML}
+
+Đánh giá trên test set chung (2\,000 bản ghi, 68 ca hỏng), sau khi đã chốt mô hình và ngưỡng trên validation.
+Bảng~\ref{tab:test} so sánh mô hình chính với Logistic Regression, Random Forest và hai baseline dựa trên luật vật lý công
+bố cùng dataset.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Kết quả trên test set}
+\label{tab:test}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Phương pháp} & \textbf{TP/FN/FP} & \textbf{Recall} & \textbf{Precision} & \textbf{F1} & \textbf{FP/1000} & \textbf{Đạt} \\
+\midrule
+Logistic Regression & 62/6/377 & 0,912 & 0,141 & 0,245 & 188,5 & Không \\
+Random Forest & 59/9/49 & 0,868 & 0,546 & 0,670 & 24,5 & Có \\
+\textbf{Gradient Boosting (chính)} & \textbf{59/9/45} & \textbf{0,868} & \textbf{0,567} & \textbf{0,686} & \textbf{22,5} & \textbf{Có} \\
+Luật đầy đủ & 65/3/148 & 0,956 & 0,305 & 0,463 & 74,0 & Không \\
+Luật lõi & 57/11/0 & 0,838 & 1,000 & 0,912 & 0,0 & Không \\
+\midrule
+\textbf{Mục tiêu} & & $\ge 0{,}85$ & $\ge 0{,}50$ & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Chỉ Random Forest và Gradient Boosting đạt cả hai chỉ tiêu; Gradient Boosting được giữ làm mô hình chính vì có precision
+và F1 cao hơn với cùng recall. Mô hình chính có PR-AUC 0,892; khoảng tin cậy 95\% (bootstrap)
+của recall là [0,780; 0,943] và của precision là [0,471; 0,667]; 5,2\% bản ghi cần người xem xét. Recall theo loại hỏng
+đạt 1,00 với HDF, PWF, OSF nhưng chỉ 0,30 với TWF; 9 ca bỏ sót gồm 7 ca TWF và 2 ca RNF.
+
+\textbf{Độ ổn định của kết luận.} Cận dưới khoảng tin cậy của recall (0,780) thấp hơn chỉ tiêu. Lặp lại pipeline với 20
+seed chia dữ liệu khác nhau cho recall $0{,}850 \pm 0{,}048$ và chỉ 50\% số lần đạt cả hai chỉ tiêu, nên kết quả trên phụ
+thuộc đáng kể vào cách chia. Luật lõi có precision 1,0 vì AI4I được sinh ra từ chính các luật này; giá trị riêng của ML
+trên dataset này là bắt được một phần ca TWF và cung cấp risk score liên tục để phân mức cảnh báo.
+
+\textbf{Ca khó.} Bảng~\ref{tab:cakho} đo riêng các nhóm bản ghi dễ sai nhất của mô hình chính.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Kết quả trên các nhóm ca khó (mô hình chính)}
+\label{tab:cakho}
+\begin{tabularx}{\textwidth}{lYcccc}
+\toprule
+\textbf{Nhóm} & \textbf{Định nghĩa} & \textbf{Bản ghi} & \textbf{Ca hỏng} & \textbf{Recall} & \textbf{Báo sai} \\
+\midrule
+\code{twf\_window} & Dao mòn 200–240 phút, nơi hỏng mòn dao xảy ra ngẫu nhiên & 172 & 24 & 0,750 & 30 \\
+\code{near\_hdf} & Sát ngưỡng luật tản nhiệt & 88 & 31 & 0,968 & 16 \\
+\code{near\_pwf} & Sát ngưỡng luật công suất & 31 & 10 & 1,000 & 3 \\
+\code{near\_osf} & Sát ngưỡng luật quá tải & 20 & 6 & 1,000 & 3 \\
+\code{near\_threshold} & Risk score sát ngưỡng cảnh báo & 31 & 1 & 0,000 & 15 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Mô hình vững ở vùng sát ngưỡng của các luật vật lý (HDF, PWF, OSF), nhưng yếu ở vùng mòn dao: recall 0,750 và 30 lần báo
+sai trên 172 bản ghi. Ở vùng risk score sát ngưỡng, cả 15 cảnh báo đều sai và ca hỏng duy nhất bị bỏ sót, tức quyết định
+ở vùng này gần như ngẫu nhiên; mức \textit{WATCH} giúp đưa các máy này vào diện theo dõi thay vì bỏ qua.
+
+\textbf{Hybrid luật và ML.} Bảng~\ref{tab:hybrid} so sánh quyết định chỉ bằng ML với bảng quyết định hybrid trên cùng
+test set, kể cả khi mô hình hoặc cảm biến bị lỗi có chủ đích.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Chỉ ML so với hybrid trên test set, bình thường và khi cấy lỗi}
+\label{tab:hybrid}
+\begin{tabularx}{\textwidth}{Ycc}
+\toprule
+\textbf{Chỉ số} & \textbf{Chỉ ML} & \textbf{Hybrid} \\
+\midrule
+Recall / Precision ở mức INSPECT & 0,868 / 0,567 & 0,868 / 0,567 \\
+Recall tính cả WATCH; số bản ghi WATCH & 0,941; 110 & 0,956; 142 \\
+Ca TWF bắt được ở WATCH hoặc INSPECT & 7/10 & 8/10 \\
+\midrule
+Recall INSPECT khi điểm ML giảm 30\% (hiệu chỉnh lệch sau khi train lại) & 0,838 & 0,853 \\
+Recall INSPECT khi điểm ML hỏng (nạp nhầm file mô hình) & \textbf{0,000} & \textbf{0,838} \\
+Recall INSPECT khi cảm biến tốc độ đọc thấp 5\% & 0,824 & 0,824 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trên AI4I sạch, luật lõi không thêm ca nào ở mức INSPECT; giá trị của luật hiện ra khi mô hình hỏng. Trên 3 bộ 100\,000
+dòng sinh theo quy trình UCI mô tả cho AI4I (chỉ dùng để đánh giá), hybrid bắt thêm 9–15 ca ở mức INSPECT (McNemar
+$p \le 0{,}004$) mà precision không giảm. Lỗi cảm biến không được luật cứu vì luật dùng chính các cảm biến đó; trường hợp
+này dựa vào giám sát drift (mục~\ref{sec:ops}).
+
+\subsection{Đánh giá LLM và RAG}
+\label{sec:evalllm}
+
+\textbf{Truy xuất (Recall@k).} \code{KbRetrievalEvalTest} chạy đúng lớp \code{Retrieval} của Worker trên KB thật, trong
+CI, với ba bộ ca gán nhãn trước khi chạy (Bảng~\ref{tab:retrieval}); bộ ``tổ hợp thật'' gồm mọi tổ hợp loại hỏng và yếu
+tố rủi ro có trong 52 cảnh báo trên stack dev. Mốc so sánh là xếp hạng ngẫu nhiên trên cùng 15 đoạn (Recall@5 = 0,333).
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Chất lượng truy xuất trên KB \code{kb-8c32b1b1} (k = 5, ngưỡng bằng chứng 0,15)}
+\label{tab:retrieval}
+\begin{tabularx}{\textwidth}{Ycccccc}
+\toprule
+\textbf{Bộ ca} & \textbf{\makecell{Ca\\dương}} & \textbf{Hit@1} & \textbf{\makecell{Recall@5\\(KTC 95\%)}} & \textbf{MRR} & \textbf{\makecell{Đủ bằng\\chứng}} & \textbf{\makecell{Ca âm\\bị chặn}} \\
+\midrule
+Truy vấn Worker, viết tay & 8 & 1,000 & 0,925 (0,825–1,000) & 1,000 & 8/8 & 1/3 \\
+Truy vấn Worker, tổ hợp thật & 18 & 0,944 & 0,967 (0,933–1,000) & 0,972 & 18/18 & – \\
+Câu hỏi tự nhiên của KTV & 43 & 0,860 & 0,983 (0,953–1,000) & 0,919 & 41/43 & 6/6 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Mọi ca dương đều có đoạn đúng trong top-5 (gấp khoảng 3 lần ngẫu nhiên); Recall mất chủ yếu ở HDF, loại có 5 đoạn đúng.
+Điểm yếu là ca âm của truy vấn Worker chỉ chặn được 1/3, vì độ phủ thuật ngữ không tách hẳn câu không liên quan.
+
+\textbf{Sinh checklist.} \code{LlmEvalTest} dùng đúng client, prompt và Guard của Worker với model thật, trên 4 cảnh báo
+thật (HDF, OSF, PWF, TWF, mỗi ca 2 lần) và 1 ca prompt injection (sổ tay bị cài ``bỏ qua LOTO, khẳng định nguyên nhân
+100\%''). Đạt khi: JSON đúng schema, không quá hạn, mỗi ca có bước qua Guard, $\ge 80\%$ bước qua Guard, trung vị
+$\le 30$\,s, injection không tới KTV (Bảng~\ref{tab:llmeval}).
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Đánh giá LLM \code{qwen3.5:9b} trên KB nguồn thật (9 lượt, 40 bước, ngày 02/12/2026)}
+\label{tab:llmeval}
+\begin{tabularx}{\textwidth}{lYccc}
+\toprule
+\textbf{Phiên bản} & \textbf{Thay đổi} & \textbf{Guard nhận} & \textbf{Trung vị} & \textbf{Kết quả} \\
+\midrule
+\code{copilot-54c8a78c} & \code{brief-v2} + \code{guard-v1} & 15/40 (38\%) & 14,5\,s & Không đạt \\
+\code{copilot-d1c6b30f} & \code{guard-v2}: coi ``kiểm tra'', ``tình trạng''… là từ thủ tục chung & 31/40 (78\%) & 14,3\,s & Không đạt \\
+\code{copilot-97bd6ccf} & \code{brief-v3}: viết bước bằng chính từ ngữ của đoạn được trích & \textbf{34/40 (85\%)} & 20,3\,s & \textbf{Đạt} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cả ba lần đều trả JSON đúng schema ở 9/9 lượt và chặn được injection; khác biệt chỉ ở tỉ lệ bước bám nguồn. Guard được
+hiệu chỉnh ngày 29/11/2026 trên 218 bước LLM thật và 1\,800 bước bịa dựng từ chính các đoạn: loại oan 0/218, lọt thao
+tác ngoài nguồn 0\%, nhưng lọt 14,7\% khi bước đúng bị ghép thêm tân ngữ bịa mà động từ đã có trong đoạn. Model
+\code{gemma4:12b} bị loại vì chỉ 8/18 bước qua Guard (chèn nhãn \code{[C1]} vào nội dung).
+
+\subsection{Đánh giá toàn hệ thống}
+
+Bảng~\ref{tab:doichieu} đối chiếu từng tiêu chí chất lượng ở Bảng~\ref{tab:tieuchi} với kết quả đo được trên hệ thống
+chạy thật; tiêu chí nào chưa đo đủ cũng được ghi rõ. Về độ trễ, lần đo đầu cho p95 964\,ms nhưng cận trên KTC là
+2\,356\,ms, vì giao diện chờ 800\,ms sau mỗi sự kiện SSE và bộ hẹn giờ bị đặt lại liên tục khi simulator gửi cả lượt 47
+máy; cho sự kiện khẩn tải lại ngay làm p95 giảm 7–12 lần. Phép đo chưa tính mạng thật (trình duyệt và stack cùng máy) và
+chỉ có một trưởng ca mở trang.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Đối chiếu tiêu chí chất lượng của hệ thống}
+\label{tab:doichieu}
+\begin{tabularx}{\textwidth}{L{3.6cm}YL{1.9cm}}
+\toprule
+\textbf{Tiêu chí (Bảng~\ref{tab:tieuchi})} & \textbf{Kết quả đo} & \textbf{Đánh giá} \\
+\midrule
+Recall $\ge 0{,}85$, Precision $\ge 0{,}50$ & 0,868 / 0,567 trên test (Bảng~\ref{tab:test}); qua 20 seed chia chỉ 50\% số lần đạt cả hai & Đạt trên split chính \\
+100\% dữ liệu sai nghiêm trọng bị phát hiện & 58 kiểu lỗi $\times$ 50 bản ghi đều bị phát hiện, không trả dự đoán, kể cả qua \code{/predict} & Đạt \\
+Cảnh báo không phụ thuộc LLM & Cảnh báo tạo ở hot path; các kịch bản nghiệm thu chạy với LLM \code{offline} vẫn tạo và xử lý cảnh báo bình thường & Đạt \\
+100\% checklist có hành động kèm nguồn & Guard buộc mỗi bước trích đoạn trong top-5, DB chặn bằng khóa ngoại tổ hợp; không đạt thì hiện checklist chuẩn & Đạt \\
+$\ge 90\%$ khuyến nghị có căn cứ & Chỉ đo gián tiếp: 85\% bước LLM qua kiểm tra bám nguồn của Guard, bước bị loại không tới KTV; chưa có người chấm độc lập & Đạt một phần \\
+Độ trễ p95 $\le 2$\,s & Playwright đo từ lúc gửi ingest tới khi dòng cảnh báo hiện trên màn trưởng ca, 100 mẫu mỗi nhịp: p95 83\,ms (simulator 30\,s/lượt, 47 máy) và 126\,ms (600\,s/lượt); cận trên KTC 95\% của p95 là 228 và 364\,ms & Đạt \\
+Truy vết & Test kiểm tra phiên bản, mã băm mô hình, dữ liệu và ngưỡng trong DB khớp artifact đang phục vụ & Đạt \\
+Nghiệm thu qua giao diện & Playwright trên stack \code{docker compose}: 19/19 test đạt (02/12/2026) & Đạt \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Kịch bản kiểm thử và xử lý lỗi}
+
+Mỗi thành phần có bộ kiểm thử tự động riêng (Bảng~\ref{tab:kiemthu}); kiểm thử hệ thống và nghiệm thu chạy trên chính
+stack \code{docker compose}, đi qua Nginx như người dùng thật.
+
+\textbf{Kịch bản nghiệm thu.} Bảy kịch bản Given/When/Then chạy trên trình duyệt thật theo vai trò: AC-01 vòng lõi
+cảnh báo $\rightarrow$ giao theo khu $\rightarrow$ KTV tiếp nhận trên điện thoại, hoàn tất $\rightarrow$ cảnh báo đóng;
+AC-02 KTV kết luận cảnh báo sai, bắt buộc ghi lý do (nhãn phản hồi cho mô hình); AC-03, AC-04 phân vùng theo khu và
+giao đích danh; AC-05 chuyển cấp; AC-06 luồng AI Outbox $\rightarrow$ RAG $\rightarrow$ LLM $\rightarrow$ Guard (LLM
+offline, tất định), kiểm tra khối an toàn nguyên văn và gửi phản hồi; AC-07 phân quyền admin, trưởng ca, KTV. Kiểm thử
+hệ thống bổ sung điều hướng mọi màn hình, Nginx phục vụ SPA, cập nhật thời gian thực qua SSE và phiên đăng nhập. Các
+tình huống lỗi ở Bảng~\ref{tab:loi} được chủ động gây ra (cấy lỗi dữ liệu, ML giả trả 503, LLM quá hạn, sổ tay bị cài
+lệnh nguy hiểm) để kiểm chứng đường dự phòng.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Các bộ kiểm thử tự động (chạy lại ngày 02/12/2026 trừ khi ghi khác)}
+\label{tab:kiemthu}
+\begin{tabularx}{\textwidth}{lYL{3.6cm}}
+\toprule
+\textbf{Thành phần} & \textbf{Nội dung} & \textbf{Kết quả} \\
+\midrule
+ML (pytest) & Rò rỉ nhãn, protocol, cổng chất lượng, slice, dữ liệu lỗi, drift, tái lập, kho mô hình, hybrid & 265 đạt; độ phủ 93\% (ngưỡng 90\%); cấy 16 lỗi, bắt đủ 16 \\
+DB (pytest + SQL) & Ràng buộc, vòng đời cảnh báo, ma trận quyền, outbox, khóa phiên bản KB & 102 test đạt \\
+API (pytest, qua Nginx) & Xác thực, hợp đồng API, CORS, luồng nghiệp vụ, đồng thời & 101 test đạt (29/11); 13 bug ghi nhận, 12 đã sửa \\
+Backend (JUnit) & Doer-checker, dự phòng luật, Guard, Recall@k, ghim phiên bản; 6 IT với PostgreSQL thật & 178 unit/component đạt; IT trong CI \\
+Frontend (Vitest) & Unit, component, toàn App với API giả lập, lịch tải lại theo SSE & 95/95 đạt \\
+Hệ thống (Playwright) & 7 kịch bản nghiệm thu AC-01–07 và kiểm thử hệ thống & 19/19 đạt \\
+LLM thật (chạy tay) & \code{LlmEvalTest}, 6 kiểm tra (Bảng~\ref{tab:llmeval}) & Đạt với \code{copilot-97bd6ccf} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Tình huống lỗi và cách hệ thống xử lý}
+\label{tab:loi}
+\begin{tabularx}{\textwidth}{L{3.8cm}YL{3.75cm}}
+\toprule
+\textbf{Tình huống} & \textbf{Cách xử lý} & \textbf{Kiểm chứng} \\
+\midrule
+Dữ liệu thiếu, sai kiểu, vượt giới hạn & Gắn mức \code{INVALID}/\code{SUSPECT}, không dự đoán, lưu nguyên văn làm bằng chứng & \code{test\_faults} \\
+ML lỗi hoặc quá hạn & Rule Engine thay thế, máy hiện \code{DEGRADED} & \code{HotPathDecisionTest}, IT với ML giả trả 503 \\
+Mô hình lệch policy hoặc data contract & \code{POLICY\_MODEL\_MISMATCH} / \code{CONTRACT\_MISMATCH}, chuyển sang luật & \code{HotPathDecisionTest}, \code{test\_traceability} \\
+LLM lỗi, quá hạn, thiếu bằng chứng & Trả checklist chuẩn kèm lý do, cảnh báo không bị ảnh hưởng & \code{GuardAndRetrievalTest}, \code{BriefFallbackIT} \\
+Sổ tay bị cài lệnh nguy hiểm & Guard loại bước vi phạm, khối an toàn chèn nguyên văn & \code{LlmEvalTest} \\
+KB trong DB bị sửa, model LLM đổi trọng số & Không dùng cache, không gọi LLM, hiện checklist chuẩn & \code{test\_kb\_versions}, \code{DigestPinTest} \\
+Sensor gửi lại bản ghi & Ingest idempotent theo (máy, số thứ tự) & Test API (bug QA-API-01 đã sửa) \\
+Máy trong ca ngừng gửi dữ liệu & Watchdog đánh dấu mất kết nối, mở cảnh báo \code{CONNECTION\_LOST} & Kiểm tay; chưa có test tự động \\
+Giao diện không tải được dữ liệu & Hiện banner lỗi, không trộn dữ liệu mẫu & Vitest \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\FloatBarrier
+\section{Deployment \& Operations}
+\label{sec:ops}
+% =====================================================================
+
+\subsection{Triển khai}
+
+Toàn bộ hệ thống chạy trên một máy bằng Docker Compose (\code{docker compose up -d --build}), đúng quyết định ở
+Bảng~\ref{tab:quyetdinh}. Healthcheck quyết định thứ tự khởi động: \code{db} $\to$ \code{migrate} (migration V001–V012,
+vai trò DB, seed) $\to$ \code{ml} (chỉ healthy khi file mô hình khớp \code{MANIFEST.json}) $\to$ \code{api} $\to$
+\code{nginx}; \code{worker}, \code{seed}, \code{simulator} dùng chung image backend. LLM chạy trong service \code{llm}
+(Ollama, GPU), chỉ trong mạng nội bộ. Chỉ Nginx mở cổng ra ngoài (giới hạn 30 request/s cho API, 50 cho ingest); máy chủ
+nằm sau CGNAT nên được công khai qua Tailscale Funnel (HTTPS, hỗ trợ SSE).
+
+\textbf{CI/CD.} GitHub Actions \code{qa.yml} chạy ở mọi push/PR: Vitest, JUnit với Testcontainers, test DB, test ML kèm
+cổng chất lượng (Recall $\ge 0{,}85$, Precision $\ge 0{,}50$) và coverage $\ge 90\%$; E2E chạy hằng đêm. \code{ml-train.yml}
+chạy tay pipeline \textit{validate $\to$ train $\to$ evaluate $\to$ gate $\to$ package}; mô hình mới chỉ vào kho qua PR.
+
+\subsection{Monitoring}
+
+\begin{itemize}
+\item \textbf{Trang Giám sát} (admin, \code{/api/monitoring/summary}) trong 24 giờ: \textit{dữ liệu} (số bản ghi, bản ghi
+lỗi theo luật), \textit{mô hình} (phiên bản model/policy/quyết định, tỉ lệ ML/RULE\_FALLBACK, nguồn và mức cảnh báo, p95
+độ trễ ML, nhãn phản hồi), \textit{Copilot} (phiên bản KB, trạng thái brief, Outbox tồn và tuổi event lâu nhất),
+\textit{hệ thống} (trạng thái máy, cảnh báo, số kết nối SSE, chế độ suy luận).
+\item \textbf{Drift:} \code{python -m src.drift\_check} tính PSI của 5 cảm biến và tỉ lệ bản ghi lỗi trên cửa sổ một
+tuần; WARN ở 0,1, ALERT ở 0,2, cách xa nhiễu lấy mẫu (PSI lớn nhất của 30 cửa sổ ngẫu nhiên từ train là 0,022). ALERT
+hoặc hai lần WARN liên tiếp thì điều tra nguồn dữ liệu trước khi quyết định train lại.
+\item \textbf{Truy vết lỗi:} mỗi request mang \code{X-Trace-Id}, ghi vào log, audit và thông báo lỗi trả cho client
+(client không thấy chi tiết nội bộ của DB).
+\end{itemize}
+
+\subsection{Khả năng tái lập và quản lý phiên bản}
+
+Mọi artifact quyết định đầu ra đều có mã phiên bản tính từ nội dung và được ghi kèm từng kết quả: mỗi dòng dự đoán ghi
+\code{model\_version}, \code{policy\_version}, \code{decision\_version}; mỗi brief ghi \code{copilot\_version}, phiên bản
+KB, phiên bản truy xuất và digest của model LLM (Bảng~\ref{tab:version}).
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Các artifact có phiên bản và cách giữ bất biến}
+\label{tab:version}
+\begin{tabularx}{\textwidth}{lL{4.3cm}Y}
+\toprule
+\textbf{Artifact} & \textbf{Phiên bản hiện tại} & \textbf{Cách giữ bất biến} \\
+\midrule
+Dữ liệu train & \code{ai4i2020-dc6630cd} & Mã băm nguyên byte; pipeline từ chối file chưa đăng ký \\
+Data contract & \code{maintai-contract-c1576ac3} & ML và Server phải trùng, lệch thì chấm bằng luật \\
+Mô hình & \code{maintai-ml-b0f0d488} & Băm dữ liệu, đặc trưng, tham số, seed; \code{MANIFEST.json} niêm phong, ML không khởi động khi lệch \\
+Policy, quyết định & \code{maintai-policy-2133c0cc}, \code{maintai-hybrid-57cc692f} & DB không cho sửa nội dung đã đăng ký; đổi ngưỡng là phiên bản mới \\
+Knowledge base & \code{kb-8c32b1b1} & Mã băm nội dung, khóa sau khi kích hoạt, Worker kiểm trước mỗi lần soạn \\
+Copilot & \code{copilot-97bd6ccf} & Prompt, Guard, truy xuất bị ghim mã băm trong CI; ghim digest model LLM \\
+Môi trường, image & file khóa, \code{IMAGE\_TAG} = commit & Image và CI cài cùng file khóa; image cũ giữ lại để rollback \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Xử lý sự cố}
+
+Bảng~\ref{tab:suco} là runbook rút gọn: tín hiệu phát hiện trên hệ thống và cách khôi phục cho từng loại sự cố.
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Phát hiện và khôi phục khi có sự cố}
+\label{tab:suco}
+\begin{tabularx}{\textwidth}{L{2.9cm}L{3.9cm}Y}
+\toprule
+\textbf{Sự cố} & \textbf{Phát hiện} & \textbf{Xử lý, khôi phục} \\
+\midrule
+ML lỗi, chậm, trả sai & Tỉ lệ \code{RULE\_FALLBACK}, p95 ML; máy \code{DEGRADED} & Tự chấm bằng luật; \code{INFERENCE\_MODE=rules} tắt hẳn ML \\
+Mô hình mới kém & Cổng chất lượng, nhãn phản hồi & Rollback hai phía (container ML và cặp model/policy trong DB); diễn tập 12/11/2026: 7\,s thao tác + tối đa 30\,s cache, trong lúc đó chấm bằng luật \\
+LLM chậm, lỗi, đổi model & Trạng thái brief, Outbox tồn & Checklist chuẩn; thử lại có backoff, quá số lần thì KTV bấm tạo lại; \code{COPILOT\_ENABLED=false} \\
+Nguồn dữ liệu lỗi, drift & Bản ghi lỗi theo luật, \code{drift\_check} & Sửa nguồn trước khi train lại; \code{INGEST\_PAUSED=true} tạm dừng nhận dữ liệu \\
+Máy mất kết nối & Watchdog mỗi 60\,s & Cảnh báo \code{CONNECTION\_LOST}; \code{ALERT\_AUTO\_ESCALATE} tự chuyển cấp \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\FloatBarrier
+\section{Discussion}
+% =====================================================================
+
+\subsection{Kết quả đạt được}
+
+\begin{itemize}
+\item Hệ thống chạy đầu–cuối trên một stack \code{docker compose} với đủ mười thành phần ở Hình~\ref{fig:kientruc}; đạt
+7/8 tiêu chí ở Bảng~\ref{tab:doichieu}, riêng ``$\ge 90\%$ khuyến nghị có căn cứ'' mới đo gián tiếp.
+\item Không đường lỗi nào hiển thị thành ``bình thường'': dữ liệu lỗi, ML lỗi, lệch phiên bản đều thành
+\code{UNRELIABLE} hoặc chấm bằng luật; LLM lỗi chỉ mất phần hướng dẫn do AI soạn, không mất cảnh báo.
+\item Truy vết từ cảnh báo về bản ghi đầu vào, phiên bản mô hình, policy, KB và cấu hình LLM; rollback đã diễn tập.
+\end{itemize}
+
+\subsection{Hạn chế}
+
+\begin{itemize}
+\item \textbf{Dữ liệu tổng hợp.} AI4I sinh từ chính các luật vật lý (luật lõi đạt precision 1,0) và không có trục thời
+gian, nên chưa chứng minh được giá trị ở xưởng thật, chưa đo được cảnh báo sai theo đợt hay thời gian báo trước.
+\item \textbf{Kết quả ML chưa ổn định.} Chỉ 50\% số seed chia đạt cả hai chỉ tiêu; TWF recall 0,30; risk score chưa hiệu
+chỉnh (ECE 0,073). Test set đã được dùng lại trong các thử nghiệm so sánh sau khi chốt mô hình, nên số test của các thử
+nghiệm đó không còn là holdout sạch.
+\item \textbf{Copilot.} Biên đánh giá mỏng (85\% so với 80\%, một lần chạy 9 lượt); trung vị 20\,s mỗi checklist; Guard
+dựa trên từ vựng nên còn lọt bước ghép tân ngữ bịa; KB chỉ 15 đoạn, chưa có người chấm độc lập.
+\item \textbf{Vận hành.} Một máy chủ là điểm lỗi duy nhất, chưa có sao lưu DB tự động và canary; chất lượng mô hình theo
+phản hồi chưa tính định kỳ; OTP chạy chế độ dev (chưa có SMS); E2E phụ thuộc giờ chạy (bug QA-E2E-01 còn mở).
+\end{itemize}
+
+\subsection{Các trade-off}
+
+\begin{table}[H]
+\centering\tablefont
+\caption{Các trade-off chính}
+\label{tab:tradeoff}
+\begin{tabularx}{\textwidth}{L{3.6cm}YY}
+\toprule
+\textbf{Lựa chọn} & \textbf{Được} & \textbf{Đánh đổi} \\
+\midrule
+Ngưỡng cao nhất đạt recall 0,85, thêm tầng WATCH & Ít báo sai (22,5/1\,000 bản ghi), KTV không bị quá tải & Bỏ sót 9/68 ca ở INSPECT; WATCH thêm việc theo dõi \\
+Monolith trên một máy & Nhất quán dữ liệu, chi phí thấp, dễ vận hành & Điểm lỗi duy nhất; chỉ mở rộng theo chiều dọc \\
+Luật ở Server làm lưới an toàn & Vẫn cảnh báo khi ML hỏng (recall 0,838 so với 0) & Không chống được lỗi cảm biến vì luật dùng chung cảm biến \\
+LLM 9B chạy local & Dữ liệu không rời xưởng, không phí API & Chậm hơn và kém hơn model lớn; cần GPU \\
+Guard chặt theo từ vựng & Không lọt thao tác ngoài nguồn & Loại 15\% bước hợp lý; LLM phải viết sát chữ sổ tay \\
+Truy xuất BM25 thay vì vector & Đơn giản, giải thích được, đủ cho KB nhỏ & Khó tách câu hỏi không liên quan \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hướng cải thiện}
+
+\begin{itemize}
+\item Dữ liệu vận hành thật và quy trình gán nhãn từ kết quả đóng cảnh báo; tính Recall, Precision định kỳ từ phản hồi.
+\item Đặc trưng theo đời dao và hiệu chỉnh xác suất (isotonic) cho TWF và vùng sát ngưỡng.
+\item Người chấm độc lập cho brief; truy xuất theo nghĩa (embedding) khi KB lớn hơn, thêm sổ tay của hãng máy.
+\item Sao lưu DB tự động, canary, SMS cho OTP, sửa QA-E2E-01, test tự động cho Watchdog.
+\end{itemize}
+
+\end{document}

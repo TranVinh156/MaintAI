@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "model_version": "maintai-ml-b0f0d488",
+  "sealed_at": "2026-12-02T16:32:23",
+  "hash_rule": "sha256; file .json .md .csv .txt đổi CRLF thành LF trước khi băm, file khác băm nguyên byte",
+  "files": {
+    "binary_model.joblib": "d0e36c9a770c7b6d63cfb42a9c198de0a6c835e3a84436de17e40da41e72fb12",
+    "evaluation.json": "2fd64d270bd9fb3887a7aad72ee94ac1dd37500cd45567e0ebfb05eea940dbd3",
+    "evaluation.md": "3cb06a580c05e07638cc662b3ac1cbc129bd16c68719b4ca9c763509b2709f0b",
+    "failure_type_models.joblib": "5675d55e467495781df95f9013508752a93112ec6021f4ad5bedc9b23eb1fe99",
+    "hybrid.json": "c6a25eeaa0faf9a5638a13a62fae7733ef7ff581d6f664d7009b92e1b946f445",
+    "model_card.json": "b3da0ec55735d2fa2beff959bea43963f81c3f90ff9d82d1a2cca35d93cead6e",
+    "policy.json": "3d7e19dd13787348c6e08fb6692ac095d93ca3db3972530a3992d50703d5ee0a"
+  },
+  "provenance": {
+    "training_data_sha256": "dc6630cd9b1f0f853922fad78a1b6436570d3f1ec863f1dd5c4340ac56bc8a8e",
+    "split_source": {
+      "type": "random_stratified",
+      "seed": 42,
+      "train": 0.6,
+      "val": 0.2,
+      "test": 0.2
+    },
+    "code": null,
+    "python": null,
+    "sklearn": "1.6.1",
+    "serve_lock_sha256": null,
+    "policy_version": "maintai-policy-2133c0cc",
+    "hybrid_version": "maintai-hybrid-57cc692f"
+  },
+  "note": "Niêm phong bổ sung ngày 2026-12-02, sau khi phiên bản đã phục vụ từ 2026-10-29. Ngày 2026-11-29 (commit b722a89) hybrid.json được thêm và evaluation.json, evaluation.md được sửa ngay trong thư mục này, trước khi có niêm phong. binary_model.joblib và dữ liệu vẫn khớp mã băm đăng ký ban đầu (db/seed/demo_data.sql). Không có file khóa môi trường lúc train (serve_lock_sha256 = null)."
+}

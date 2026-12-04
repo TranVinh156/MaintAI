@@ -12,10 +12,24 @@ Quy tắc vật lý lấy từ mô tả quá trình sinh dữ liệu của UCI A
 quy tắc này, nên so sánh với rule baseline là bắt buộc để trả lời trung thực
 câu hỏi "ML có cần thiết không".
 """
+import hashlib
+import json
+
 import numpy as np
 import pandas as pd
 
 from . import config
+
+
+def rules_version(params: dict | None = None) -> str:
+    """Định danh bộ tham số luật: maintai-rules-<8 hex của JSON gọn, khóa sắp xếp>.
+
+    Backend ghi cùng giá trị ở RuleEngine.RULES_VERSION; tests/test_traceability.py so hai phía. Bảng
+    decision_versions ghi phiên bản luật mà quyết định hybrid được chọn trên đó; backend không áp quyết định
+    nếu luật của nó khác (HotPathService).
+    """
+    payload = json.dumps(config.RULES if params is None else params, sort_keys=True, separators=(",", ":"))
+    return "maintai-rules-" + hashlib.sha256(payload.encode()).hexdigest()[:8]
 
 
 def rule_alert(df: pd.DataFrame) -> pd.DataFrame:

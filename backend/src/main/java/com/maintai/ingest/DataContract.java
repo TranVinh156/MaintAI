@@ -20,6 +20,14 @@ import java.util.Set;
  */
 public final class DataContract {
 
+    /**
+     * Định danh phần contract dùng chung với ML (tên đặc trưng, miền huấn luyện domLo..domHi, loại máy), tính ở phía ML:
+     * {@code ml/src/data.py contract_version()}. ML trả giá trị này trong mỗi kết quả /predict; HotPathService chấm
+     * bằng luật khi hai giá trị khác nhau (CONTRACT_MISMATCH). Đổi miền huấn luyện thì đổi cả giá trị này —
+     * ml/tests/test_traceability.py kiểm hai phía.
+     */
+    public static final String CONTRACT_VERSION = "maintai-contract-c1576ac3";
+
     /** Trường API, cột DB, kiểu nguyên?, giới hạn vật lý, miền huấn luyện AI4I (= ml/src/config.py VALID_RANGES), tên cột ML. */
     public record Field(String api, String column, boolean integer, double physLo, double physHi,
                         double domLo, double domHi, String mlName) {}

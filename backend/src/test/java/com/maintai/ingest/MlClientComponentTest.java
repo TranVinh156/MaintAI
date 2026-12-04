@@ -29,7 +29,7 @@ class MlClientComponentTest {
     MlClient client;
 
     static final String OK = """
-            {"status":"OK","risk_score":0.82,"model_version":"rf-2026.11",
+            {"status":"OK","risk_score":0.82,"model_version":"rf-2026.11","contract_version":"maintai-contract-0000000c",
              "failure_type_scores":{"TWF":0.1,"HDF":0.7,"PWF":0.05},
              "explanations":[{"feature":"Torque [Nm]","value":60.0,"contribution":0.31}],
              "errors":[]}""";
@@ -60,6 +60,7 @@ class MlClientComponentTest {
         assertThat(r.ok()).isTrue();
         assertThat(r.riskScore()).isEqualTo(0.82);
         assertThat(r.modelVersion()).isEqualTo("rf-2026.11");
+        assertThat(r.contractVersion()).isEqualTo("maintai-contract-0000000c");
         assertThat(r.topFailureType()).isEqualTo("HDF");
         assertThat(r.explanations()).singleElement().satisfies(e -> {
             assertThat(e.feature()).isEqualTo("Torque [Nm]");

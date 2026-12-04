@@ -73,7 +73,8 @@ public class OperationsController {
         return rows.list("""
                 SELECT r.id, r.seq, r.trace_id, r.received_at, r.measured_at, r.air_temp_k, r.process_temp_k,
                        r.rotational_speed_rpm, r.torque_nm, r.tool_wear_min, r.quality_status,
-                       p.mode, p.risk_score, p.alert_level, p.model_version, p.policy_version, p.error_code,
+                       p.mode, p.risk_score, p.alert_level, p.model_version, p.policy_version, p.decision_version,
+                       p.alert_source, p.error_code,
                        coalesce((SELECT array_agg(q.rule_code) FROM reading_quality_issues q WHERE q.reading_id = r.id), '{}') AS issues
                 FROM sensor_readings r JOIN machines m ON m.id = r.machine_id
                 LEFT JOIN predictions p ON p.reading_id = r.id AND p.purpose = 'SERVING'
@@ -90,6 +91,8 @@ public class OperationsController {
             prediction.put("alertLevel", r.get("alert_level"));
             prediction.put("modelVersion", r.get("model_version"));
             prediction.put("policyVersion", r.get("policy_version"));
+            prediction.put("decisionVersion", r.get("decision_version"));
+            prediction.put("alertSource", r.get("alert_source"));
             prediction.put("errorCode", r.get("error_code"));
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("readingId", r.get("id"));

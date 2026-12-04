@@ -15,12 +15,16 @@ Thứ tự chọn:
 Phiên bản được yêu cầu mà không tìm thấy, hoặc model_card bên trong ghi phiên bản khác, thì báo lỗi
 ngay: dịch vụ không khởi động còn hơn phục vụ nhầm mô hình. Riêng cách bố trí cũ vẫn chấp nhận
 MODEL_VERSION khi model_card trong models/ đúng phiên bản đó.
+
+resolve() chỉ chọn thư mục và kiểm đủ file. verify() kiểm thêm niêm phong (MANIFEST.json, src/manifest.py) và
+phiên bản scikit-learn; dịch vụ gọi cả hai trước khi nạp pickle (src/predict.py).
 """
 import json
 import os
 from pathlib import Path
 
 from . import config
+from . import manifest as manifest_mod
 
 ENV_VAR = "MODEL_VERSION"
 REGISTRY_FILE = "registry.json"
@@ -84,6 +88,24 @@ def resolve(root=None, requested: str | None = None) -> tuple[Path, str]:
     if _card_version(root) == requested:
         return _check_complete(root, requested), source
     raise ModelVersionError(f"không có phiên bản {requested} ({source}); hiện có: {', '.join(available(root)) or 'không'}")
+
+
+def verify(d: Path) -> dict:
+    """Thư mục phiên bản còn nguyên như lúc niêm phong và môi trường nạp được pickle của nó. Trả manifest.
+
+    Lệch thì ném ModelVersionError: pickle bị sửa, file thêm sau khi niêm phong (như hybrid.json của b0f0d488
+    trước khi có manifest) hay scikit-learn khác phiên bản lúc train đều không được phục vụ.
+    """
+    d = Path(d)
+    found = manifest_mod.problems(d)
+    if found:
+        raise ModelVersionError(f"phiên bản {d.name} không khớp niêm phong: " + "; ".join(found))
+    card = json.loads((d / "model_card.json").read_text(encoding="utf-8"))
+    import sklearn
+    if card.get("sklearn_version") != sklearn.__version__:
+        raise ModelVersionError(f"phiên bản {d.name} train bằng scikit-learn {card.get('sklearn_version')}, "
+                                f"môi trường đang có {sklearn.__version__}: dùng requirements-serve.lock")
+    return manifest_mod.load(d)
 
 
 def active_dir(root=None) -> Path:

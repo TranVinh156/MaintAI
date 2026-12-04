@@ -12,13 +12,21 @@ python3 -m src.pipeline --reason "..." [--promote]   # cả pipeline: kiểm d�
 python3 -m src.train        # riêng bước train, ghi vào runs/staging/
 python3 -m src.evaluate     # đánh giá phiên bản đang dùng: mọi baseline, khoảng tin cậy, ca khó -> reports/evaluation.json, .md
 python3 -m src.model_card   # sinh MODEL_CARD.md từ model card và báo cáo đánh giá
-python3 -m pytest tests/    # 220 test (xem docs/kiem-thu.md §5); thêm -m "not slow" để bỏ test train lại toàn bộ
+python3 -m pytest tests/    # 275 test (xem docs/kiem-thu.md §5); thêm -m "not slow" để bỏ test train lại toàn bộ
 python3 -m src.predict      # demo API suy luận
-python3 -m src.hybrid       # chọn cổng TWF trên validation, ghi hybrid.json cho phiên bản đang dùng
+python3 -m src.hybrid --out thu-muc/   # chọn cổng TWF trên validation; không ghi vào phiên bản đã niêm phong
+python3 -m src.manifest models/<phiên bản>   # kiểm gói khớp MANIFEST.json (mã thoát 0 khớp, 1 lệch)
+python3 tools/register_model.py models/<phiên bản> --by ... --approved-by ... --reason "..." > promote.sql   # SQL đăng ký model, policy, quyết định hybrid
 python3 -m src.drift_check cua-so.csv   # drift của một cửa sổ dữ liệu mới: mã thoát 0 OK, 1 WARN, 2 ALERT
+python3 -m src.datasets                 # kiểm dataset đã đăng ký (data/datasets.json); register để thêm dataset mới
+python3 -m src.extract --from 2026-11-01 --to 2026-12-01 --psql "..."   # xuất dữ liệu vận hành thành dataset
 ```
 
-Mức cảnh báo hybrid luật và ML qua `/decide`: `REPORT.md` mục 13. Triển khai, chọn phiên bản bằng `MODEL_VERSION`, rollback, đo tải và quy tắc train lại: `docs/trien-khai-ml.md`. Thông tin mô hình cho người đọc: [MODEL_CARD.md](MODEL_CARD.md).
+Dữ liệu: pipeline chỉ train trên file đã đăng ký trong `data/datasets.json`; nguồn, license, giới hạn ở [data/DATASHEET.md](data/DATASHEET.md). `/predict` trả `contract_version` để Server biết hai phía dùng cùng data contract.
+
+Mỗi thư mục trong `models/` được niêm phong bằng `MANIFEST.json`: không sửa file nào trong đó, đổi gì cũng là phiên bản mới qua `src.pipeline`. Dịch vụ không khởi động khi gói lệch niêm phong (`docs/trien-khai-ml.md` mục 2).
+
+Mức cảnh báo hybrid luật và ML: `REPORT.md` mục 13. Server áp bảng quyết định từ `decision_versions`; `/decide` cho cùng kết quả để đánh giá. Triển khai, chọn phiên bản bằng `MODEL_VERSION`, rollback, đo tải và quy tắc train lại: `docs/trien-khai-ml.md`. Thông tin mô hình cho người đọc: [MODEL_CARD.md](MODEL_CARD.md).
 
 Trên Windows dùng `python` thay cho `python3`. Nên cài trong môi trường ảo riêng vì `scikit-learn` được khóa đúng phiên bản đã train mô hình.
 

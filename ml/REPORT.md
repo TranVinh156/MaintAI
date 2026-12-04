@@ -196,7 +196,9 @@ Traceability (FR-09): `model_card.json` ghi phiên bản model, mô hình đư�
 
 ## 13. Hybrid luật và ML
 
-Luật vật lý làm lưới an toàn cho mô hình, triển khai trọn trong module ML: `src/hybrid.py`, endpoint `/decide`, cấu hình `models/<phiên bản>/hybrid.json` có `hybrid_version` riêng. `/predict` giữ nguyên, chỉ trả điểm.
+Luật vật lý làm lưới an toàn cho mô hình. Module ML chọn và đánh giá bảng quyết định: `src/hybrid.py`, endpoint `/decide`, cấu hình `models/<phiên bản>/hybrid.json` có `hybrid_version` riêng. `/predict` giữ nguyên, chỉ trả điểm.
+
+Từ migration V011, Server áp chính bảng này trong luồng xử lý: `register_model.py` đăng ký `hybrid.json` vào `decision_versions`, `HotPathService` nạp quyết định active cùng policy và ghi `decision_version`, `alert_source` vào mỗi dự đoán. Quyết định ghi kèm `rules_version`, mã băm tham số luật lúc chọn cổng TWF; Server chỉ áp khi giá trị này trùng `RuleEngine.RULES_VERSION`, `tests/test_traceability.py` kiểm hai phía cùng tham số.
 
 **Bảng quyết định**, theo thứ tự ưu tiên:
 

@@ -57,6 +57,7 @@ maintai:
     local-model: ${LOCAL_LLM_MODEL:}
     api-key: ${VLLM_API_KEY:}
     reasoning-effort: ${LLM_REASONING_EFFORT:}   # Ollama: "none" (bỏ qua chat_template_kwargs); vLLM: để trống
+    model-digest: ${LLM_MODEL_DIGEST:}   # digest đã đánh giá (llm-eval/results); lệch thì không gọi LLM
   simulator:
     api-url: ${SIM_API_URL:http://localhost:8080}
     api-key: ${SIM_API_KEY:mk_ingest_demo_7f3a9c2e5b1d4f60}

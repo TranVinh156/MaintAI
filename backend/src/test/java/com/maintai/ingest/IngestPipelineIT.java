@@ -19,9 +19,10 @@ class IngestPipelineIT extends IntegrationTestBase {
 
     static String mlResponse(double risk, String modelVersion) {
         return """
-                {"status":"OK","risk_score":%s,"model_version":"%s","failure_type_scores":{"TWF":0.8,"HDF":0.1},
+                {"status":"OK","risk_score":%s,"model_version":"%s","contract_version":"%s",
+                 "failure_type_scores":{"TWF":0.8,"HDF":0.1},
                  "explanations":[{"feature":"Tool wear [min]","value":210,"contribution":0.4}],"errors":[]}"""
-                .formatted(risk, modelVersion);
+                .formatted(risk, modelVersion, DataContract.CONTRACT_VERSION);
     }
 
     @Test
@@ -59,6 +60,22 @@ class IngestPipelineIT extends IntegrationTestBase {
         JsonNode b = body(ingest(machine, NORMAL_VALUES));
         assertThat(b.at("/prediction/alertLevel").asText()).isEqualTo("NORMAL");
         assertThat(b.path("alert").isNull()).isTrue();
+    }
+
+    @Test
+    void twfWindowWithModerateRiskIsWatchUnderActiveDecision() throws Exception { // V011
+        String decision = scalar("SELECT version FROM decision_versions WHERE status = 'active'");
+        assertThat(decision).as("seed đăng ký quyết định hybrid của gói đang dùng").isNotNull();
+        String machine = freeMachine();
+        ML.respond(200, mlResponse(0.25, activeModelVersion())); // dưới watch 0,312, trên cổng TWF 0,2
+        JsonNode b = body(ingest(machine, """
+                {"airTemperatureK":298.1,"processTemperatureK":308.6,"rotationalSpeedRpm":1551,"torqueNm":42.8,"toolWearMin":210}"""));
+        assertThat(b.at("/prediction/alertLevel").asText()).isEqualTo("WATCH");
+        assertThat(b.at("/prediction/alertSource").asText()).isEqualTo("RULE_TWF");
+        assertThat(b.at("/prediction/decisionVersion").asText()).isEqualTo(decision);
+        assertThat(b.path("alert").isNull()).isTrue();
+        assertThat(scalar("SELECT decision_version || ' ' || alert_source FROM predictions WHERE reading_id = ?",
+                b.path("readingId").asLong())).isEqualTo(decision + " RULE_TWF");
     }
 
     @Test

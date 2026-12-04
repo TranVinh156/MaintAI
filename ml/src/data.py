@@ -1,5 +1,6 @@
 """Nạp, kiểm tra chất lượng và chia dữ liệu AI4I theo protocol chung."""
 import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +24,18 @@ def load_raw(path=None) -> pd.DataFrame:
     if df.duplicated(subset=["UDI"]).any():
         raise ValueError("UDI trùng lặp — dữ liệu không hợp lệ")
     return df
+
+
+def contract_version() -> str:
+    """Định danh data contract của dịch vụ: tên 6 đặc trưng, khoảng hợp lệ, loại máy.
+
+    maintai-contract-<8 hex của JSON gọn, khóa sắp xếp>, cùng cách tính với rules.rules_version(). /predict trả giá
+    trị này trong mỗi kết quả; Server so với DataContract.CONTRACT_VERSION và chấm bằng luật khi lệch
+    (CONTRACT_MISMATCH), vì khi đó hai phía hiểu bản ghi khác nhau. tests/test_traceability.py kiểm hai phía.
+    """
+    payload = json.dumps({"features": config.RAW_FEATURES, "ranges": config.VALID_RANGES,
+                          "types": sorted(config.VALID_TYPES)}, sort_keys=True, separators=(",", ":"))
+    return "maintai-contract-" + hashlib.sha256(payload.encode()).hexdigest()[:8]
 
 
 def validate_record(record: dict) -> list[str]:

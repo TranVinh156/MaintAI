@@ -14,7 +14,8 @@ export const INGEST_KEY = env('QA_INGEST_KEY', 'mk_ingest_demo_7f3a9c2e5b1d4f60'
 /**
  * Mỗi spec dùng số điện thoại riêng: backend chặn xin OTP lại trong 30 giây cho cùng một số.
  * qa/api dùng 0900000001/0900000002 và 0900000016 (dò OTP), nên ở đây tránh ba số đó.
- * `duc` chỉ dùng qua API để dọn dữ liệu (support/api.ts), không đăng nhập bằng UI.
+ * `khanh` chỉ dùng qua API để dọn dữ liệu (support/api.ts), không đăng nhập bằng UI.
+ * `duc` không dùng được để tiếp nhận việc: seed cố ý cho LOTO của ktv.duc hết hạn để demo chặn cứng D2 (QA-E2E-02).
  */
 export const TECH = {
   /** Khu A */
@@ -29,7 +30,8 @@ export const TECH = {
   son: { phone: '0900000011', name: 'Lưu Hoàng Sơn', area: 'Khu C' },
   tam: { phone: '0900000012', name: 'Cao Thị Tâm', area: 'Khu C' },
   uyen: { phone: '0900000013', name: 'Dương Thu Uyên', area: 'Khu C' },
-  /** Khu D */
+  /** Khu D. `khanh` có đủ LOTO và an toàn điện, mọi mẫu checklist đều tiếp nhận được: KTV dọn dữ liệu. */
+  khanh: { phone: '0900000004', name: 'Bùi Quốc Khánh', area: 'Khu D' },
   vu: { phone: '0900000014', name: 'Kiều Anh Vũ', area: 'Khu D' },
   xuan: { phone: '0900000015', name: 'Chu Thị Xuân', area: 'Khu D' },
 } as const;

@@ -108,6 +108,7 @@ public class SeedHistoryRunner implements ApplicationRunner {
         }
         Random rng = new Random(2026);
         Ai4iDataset data = Ai4iDataset.load(Path.of(props.ai4iPath()));
+        log.info("Sinh lịch sử từ dataset {}", data.describe());
         List<Map<String, Object>> machines = jdbc.queryForList("""
                 SELECT m.code, m.machine_type_code AS type, a.name AS area,
                        coalesce((SELECT max(seq) FROM sensor_readings r WHERE r.machine_id = m.id), -1) AS last_seq

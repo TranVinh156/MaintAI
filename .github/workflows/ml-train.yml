@@ -54,10 +54,13 @@ jobs:
           name = f"ml-pipeline-{log.get('status', 'unknown')}-{log.get('model_version') or log.get('run_id', 'none')}"
           open(os.environ["GITHUB_ENV"], "a").write(f"PKG={name}\n")
           PY
+      # Artifact chỉ là đường chuyển gói tới PR nên hết hạn sau 90 ngày (mức tối đa của repo công khai). Bản ghi lâu
+      # dài nằm trong gói: lineage.json chép nhật ký lần chạy, MANIFEST.json niêm phong file, cả hai vào Git qua PR.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ${{ env.PKG }}
+          retention-days: 90
           path: |
             ml/runs/
             ml/models/

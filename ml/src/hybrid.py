@@ -200,16 +200,24 @@ def main(argv=None):
     from .data import engineer_features, load_split
     from .policy import load_policy
     from .predict import _load, active_models_dir
+    from .manifest import MANIFEST_FILE
     ap = argparse.ArgumentParser(description="Chọn cổng TWF trên validation và ghi hybrid.json")
     ap.add_argument("--models", type=Path, help="thư mục phiên bản; mặc định phiên bản đang dùng")
+    ap.add_argument("--out", type=Path, help="thư mục ghi hybrid.json; bắt buộc khi thư mục phiên bản đã niêm phong")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     d = a.models or active_models_dir()
+    out = a.out or d
+    if (out / MANIFEST_FILE).exists():
+        # Lần trước lệnh này ghi thẳng vào phiên bản đang chạy (b0f0d488, 29/11): đó là lý do có niêm phong.
+        raise SystemExit(f"{out.name} đã niêm phong, không ghi thêm file vào phiên bản. Ghi ra thư mục khác bằng "
+                         "--out, hoặc train lại qua src.pipeline để có phiên bản mới mang hybrid.json")
     card, model, _modes = _load(str(d))
     splits, _ = load_split(card["split_protocol"]["seed"])
     risk_val = model.predict_proba(engineer_features(splits.val))[:, 1]
     cfg = fit(splits.val, risk_val, load_policy(d), card["model_version"])
-    print(f"cổng TWF {cfg['twf_min_risk']}, {cfg['hybrid_version']} -> {write(cfg, d)}")
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"cổng TWF {cfg['twf_min_risk']}, {cfg['hybrid_version']} -> {write(cfg, out)}")
 
 
 if __name__ == "__main__":

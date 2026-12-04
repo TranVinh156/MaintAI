@@ -2,14 +2,16 @@
 
 Năm bước, mỗi bước có đầu vào và đầu ra rõ ràng; bước nào lỗi thì dừng ngay, không đóng gói gì:
 
-  1. validate_data  dữ liệu train theo data contract           -> báo cáo dữ liệu, dừng nếu vi phạm
+  1. validate_data  dữ liệu đã đăng ký, đúng data contract    -> báo cáo dữ liệu, dừng nếu vi phạm
   2. train          train.run vào thư mục ứng viên của lần chạy -> artifact ứng viên
   3. evaluate       evaluate.run trên tập test                   -> evaluation.json của ứng viên
   4. gate           Recall và Precision trên test đạt mục tiêu   -> cho qua hoặc dừng, giữ phiên bản cũ
-  5. package        sao ứng viên vào models/<model_version>/     -> phiên bản mới trong kho
+  5. package        sao ứng viên vào models/<model_version>/     -> phiên bản mới trong kho, đã niêm phong
 
-Đóng gói KHÔNG tự đổi phiên bản đang dùng. Thêm --promote để trỏ models/registry.json sang phiên bản mới,
-cập nhật reports/ và MODEL_CARD.md; triển khai vẫn theo runbook trong docs/trien-khai-ml.md.
+Đóng gói ghi lineage.json (lần chạy nào, vì sao, các bước) rồi niêm phong thư mục bằng MANIFEST.json
+(src/manifest.py): từ đó phiên bản không được sửa nữa. Đóng gói KHÔNG tự đổi phiên bản đang dùng.
+Thêm --promote để trỏ models/registry.json sang phiên bản mới, cập nhật reports/ và MODEL_CARD.md;
+triển khai vẫn theo runbook trong docs/trien-khai-ml.md.
 
 Mỗi lần chạy ghi nhật ký runs/<run_id>/run.json: các bước, thời gian, kết quả, phiên bản, commit, lỗi.
 
@@ -29,7 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config, evaluate, model_card, registry, train
+from . import config, datasets, evaluate, manifest, model_card, registry, train
 from .data import load_raw, validate_record
 from .provenance import git_info
 
@@ -107,12 +109,18 @@ def check_training_data(df: pd.DataFrame) -> dict:
 
 
 def stage_validate_data(ctx: Context) -> dict:
-    report = check_training_data(load_raw())
+    # Chỉ train trên dữ liệu đã đăng ký (data/datasets.json): phiên bản nào cũng truy được dataset_id, nguồn, license.
+    entry = datasets.lookup(config.DATA_PATH)
+    report = {"dataset_id": entry["dataset_id"] if entry else None, **check_training_data(load_raw())}
     (ctx.run_dir / "data_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     if report["errors"]:
         raise StageFailed("dữ liệu train vi phạm data contract: " + "; ".join(report["errors"]),
                           {"bad_rows": report["bad_rows"]})
-    return {"n_rows": report["n_rows"], "n_failures": report["n_failures"], "data_sha256": report["data_sha256"]}
+    if entry is None:
+        raise StageFailed(f"{Path(config.DATA_PATH).name} chưa đăng ký trong data/datasets.json: đăng ký bằng "
+                          "python -m src.datasets register qua pull request rồi chạy lại")
+    return {"dataset_id": entry["dataset_id"], "n_rows": report["n_rows"], "n_failures": report["n_failures"],
+            "data_sha256": report["data_sha256"]}
 
 
 # ---------------------------------------------------------------- 2, 3. train và đánh giá
@@ -158,19 +166,27 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def package(candidate: Path, reports: Path, models_root: Path) -> tuple[Path, str]:
-    """Sao ứng viên vào models_root/<model_version>/. Trả (thư mục, trạng thái).
+LINEAGE_FILE = "lineage.json"
+SERVE_LOCK = config.PROJECT_DIR / "requirements-serve.lock"
+
+
+def package(candidate: Path, reports: Path, models_root: Path, lineage: dict | None = None) -> tuple[Path, str]:
+    """Sao ứng viên vào models_root/<model_version>/ và niêm phong. Trả (thư mục, trạng thái).
 
     Trạng thái: "new" là phiên bản mới; "identical" là kho đã có đúng mô hình này; "kept_existing" là kho
     đã có phiên bản cùng tên nhưng file mô hình khác. model_version băm dữ liệu, đặc trưng, tham số và seed,
     nên cùng tên nghĩa là đầu vào không đổi; khác biệt chỉ do môi trường train, ví dụ máy khác. Khi đó
     KHÔNG ghi đè: bản trong kho đã được đánh giá, đăng ký vào database và có thể đang phục vụ.
+
+    lineage: nhật ký lần chạy tạo ra phiên bản, ghi thành lineage.json bên trong gói để truy vết không phụ
+    thuộc runs/ (không vào Git) hay artifact CI (hết hạn).
     """
     version = json.loads((candidate / "model_card.json").read_text(encoding="utf-8"))["model_version"]
     dst = models_root / version
     if dst.exists():
         registry.resolve(models_root, version)
-        same = _sha(dst / "binary_model.joblib") == _sha(candidate / "binary_model.joblib")
+        registry.verify(dst)
+        same =_sha(dst / "binary_model.joblib") == _sha(candidate / "binary_model.joblib")
         return dst, "identical" if same else "kept_existing"
     tmp = models_root / f".{version}.partial"
     shutil.rmtree(tmp, ignore_errors=True)
@@ -182,8 +198,13 @@ def package(candidate: Path, reports: Path, models_root: Path) -> tuple[Path, st
             shutil.copy2(candidate / name, tmp / name)
     for name in ("evaluation.json", "evaluation.md"):
         shutil.copy2(reports / name, tmp / name)
+    if lineage is not None:
+        (tmp / LINEAGE_FILE).write_text(json.dumps(lineage, indent=2, ensure_ascii=False, default=str) + "\n",
+                                        encoding="utf-8", newline="\n")
+    manifest.seal(tmp, serve_lock=SERVE_LOCK if SERVE_LOCK.is_file() else None)
     tmp.rename(dst)            # đổi tên một lần: không bao giờ có thư mục phiên bản dở dang
     registry.resolve(models_root, version)
+    registry.verify(dst)
     return dst, "new"
 
 
@@ -206,8 +227,22 @@ def promote(version_dir: Path, models_root: Path, reports_dir: Path, candidate_r
     return {"current": version_dir.name, "previous": previous}
 
 
+def lineage_of(ctx: Context) -> dict:
+    """Nhật ký lần chạy tới trước bước đóng gói: mã lần chạy, lý do, commit, tham số, kết quả từng bước, dữ liệu."""
+    log = json.loads((ctx.run_dir / "run.json").read_text(encoding="utf-8"))
+    report_path = ctx.run_dir / "data_report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
+    return {
+        "run_id": log["run_id"], "started_at": log["started_at"], "reason": log.get("reason"),
+        "code": log.get("code"), "args": log.get("args"),
+        "stages": [{"stage": s["stage"], "seconds": s.get("seconds"), "output": s.get("output")}
+                   for s in log["stages"] if s.get("status") == "ok"],
+        "data": {k: report.get(k) for k in ("dataset_id", "n_rows", "n_failures", "failure_rate", "data_sha256", "n_bad_rows")},
+    }
+
+
 def stage_package(ctx: Context) -> dict:
-    dst, status = package(ctx.candidate_dir, ctx.candidate_reports, ctx.models_root)
+    dst, status = package(ctx.candidate_dir, ctx.candidate_reports, ctx.models_root, lineage_of(ctx))
     out = {"version_dir": str(dst), "status": status, "already_in_store": status != "new"}
     if status == "kept_existing":
         out["note"] = ("đầu vào không đổi nên giữ bản đã có trong kho; mô hình vừa train khác vài phần nghìn "
@@ -257,6 +292,7 @@ def run(models_root=None, runs_root=None, split_path=None, n_boot=evaluate.N_BOO
         except Exception as e:   # lỗi ngoài dự kiến vẫn phải dừng đúng bước và ghi lại
             entry.update(status="error", error=f"{type(e).__name__}: {e}", traceback=traceback.format_exc())
         entry["seconds"] = round(time.perf_counter() - t0, 2)
+        _write_log(ctx, log)   # sau mỗi bước: lần chạy dừng giữa chừng vẫn còn dấu vết, bước package đọc lại để ghi lineage
         if entry["status"] != "ok":
             log.update(status="failed", failed_stage=name)
             break

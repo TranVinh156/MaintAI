@@ -107,6 +107,16 @@ class TestArtifact:
         assert cfg["derived_from"]["policy_version"] == policy["policy_version"]
         assert cfg["hybrid_version"] == hybrid.hybrid_version_from(cfg, policy["policy_version"])
 
+    def test_cli_does_not_write_into_sealed_version(self):
+        """Lệnh chọn cổng từng ghi thẳng hybrid.json vào phiên bản đang chạy; nay phải ghi ra chỗ khác."""
+        with pytest.raises(SystemExit, match="niêm phong"):
+            hybrid.main([])
+
+    def test_cli_writes_to_out_dir(self, tmp_path, cfg):
+        hybrid.main(["--out", str(tmp_path / "hy")])
+        written = json.loads((tmp_path / "hy" / hybrid.HYBRID_FILE).read_text(encoding="utf-8"))
+        assert written["hybrid_version"] == cfg["hybrid_version"]
+
     def test_hybrid_json_reproduced_from_validation(self, cfg, splits, val_risk, policy, card):
         fitted = hybrid.fit(splits.val, val_risk, policy, card["model_version"])
         assert fitted["twf_min_risk"] == cfg["twf_min_risk"] and fitted["hybrid_version"] == cfg["hybrid_version"]

@@ -11,7 +11,8 @@
     "report": "playwright show-report",
     "typecheck": "tsc --noEmit",
     "demo": "playwright test -c playwright.demo.config.ts --headed",
-    "demo:video": "playwright test -c playwright.demo.config.ts"
+    "demo:video": "playwright test -c playwright.demo.config.ts",
+    "perf": "playwright test -c playwright.perf.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

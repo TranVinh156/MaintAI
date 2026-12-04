@@ -14,7 +14,8 @@ class GuardAndRetrievalTest {
                     "Ghi nhận chỉ số độ mòn dụng cụ và tình trạng mép cắt. Đối chiếu kết quả với giới hạn kỹ thuật.", "MAN-CNC", "S4.2"),
             new Retrieval.Chunk(2, 10, "Mục 5.1 · Theo dõi mô-men xoắn",
                     "Ghi nhận mô-men xoắn cùng tốc độ quay tại thời điểm kiểm tra.", "MAN-CNC", "S5.1"),
-            // Nguyên văn MAN-COOLING@1.0#S2.2 trong db/seed/mock_data.sql
+            // Nguyên văn MAN-COOLING@1.0#S2.2 của sổ tay mẫu cũ (kb/manuals/MAN-COOLING-1.0.md). KB thật được đánh giá
+            // truy xuất riêng ở KbRetrievalEvalTest; test này giữ ngữ liệu nhỏ cố định để kiểm thuật toán và Guard.
             new Retrieval.Chunk(3, 11, "Mục 2.2 · Chênh lệch nhiệt độ quy trình và môi trường",
                     "Khi chênh lệch giữa nhiệt độ quy trình và nhiệt độ khí giảm thấp trong lúc tốc độ quay thấp, khả năng "
                             + "tản nhiệt của vùng cắt bị suy giảm. Kiểm tra quạt tản nhiệt, khe thông gió và tình trạng bám bẩn "
@@ -28,7 +29,7 @@ class GuardAndRetrievalTest {
     void retrievalRanksRelevantChunkFirst() {
         assertEquals(1, hits("TWF").get(0).chunk().id());
         assertEquals(3, Retrieval.search(KB, Retrieval.buildQuery("HDF", List.of()), 5).get(0).chunk().id());
-        assertTrue(hits("TWF").get(0).coverage() > 0.238, "độ phủ phải vượt evidence_threshold của kb-demo-1");
+        assertTrue(hits("TWF").get(0).coverage() > 0.238, "độ phủ phải vượt ngưỡng 0.238 của KB mẫu cũ");
     }
 
     @Test
@@ -140,8 +141,9 @@ class GuardAndRetrievalTest {
         assertEquals("thao tác không có trong đoạn trích: thay, tháo", items.get(1).reason());
         // Bước đúng ghép thêm thao tác bịa: phần lớn từ có trong đoạn, nhưng động từ "thay" thì không.
         assertEquals("thao tác không có trong đoạn trích: thay", items.get(2).reason());
-        // Không có động từ thao tác nhưng nói về bộ phận đoạn không nhắc tới: 4 từ lạ > MAX_UNSUPPORTED_TERMS.
-        assertEquals("nội dung không bám đoạn được trích: ghi, tâm, đồng, động", items.get(3).reason());
+        // Không có động từ thao tác nhưng nói về bộ phận đoạn không nhắc tới: phần lớn từ nội dung không có trong đoạn.
+        // (guard-v2: "đồng" là từ thủ tục của "đồng thời", không còn tính là từ lạ.)
+        assertEquals("nội dung không bám đoạn được trích: ghi, tâm, động", items.get(3).reason());
     }
 
     @Test

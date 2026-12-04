@@ -40,7 +40,7 @@ Mỗi cảnh báo đều có người xem xét trước khi hành động.
 | Tỉ lệ hỏng | 339 ca, 3,4% |
 | Chia dữ liệu | train 6.000, validation 2.000, test 2.000; phân tầng theo nhãn hỏng, seed 42 |
 | Số ca hỏng | train 203, validation 68, test 68 |
-| Mã băm dữ liệu | `dc6630cd9b1f0f85…` |
+| Dataset | `ai4i2020-dc6630cd`, license CC BY 4.0, mã băm `dc6630cd9b1f0f85…`; nguồn và giới hạn: `data/DATASHEET.md` |
 
 Ngưỡng chọn trên validation; tập test chỉ dùng để báo cáo kết quả cuối.
 Các cột nhãn và định danh bị loại khỏi đặc trưng: UDI, Product ID, Machine failure, TWF, HDF, PWF, OSF, RNF.
@@ -112,7 +112,7 @@ cận dưới của Recall là 78,0%, thấp hơn mục tiêu.
 
 ## 7. Hybrid luật và ML
 
-Mức cảnh báo cuối do `/decide` quyết định, phiên bản `maintai-hybrid-57cc692f`:
+Mức cảnh báo cuối theo bảng quyết định `maintai-hybrid-57cc692f`. Server nạp bảng này từ `decision_versions` và áp trong luồng xử lý; `/decide` của dịch vụ ML cho cùng kết quả, dùng để đánh giá và gỡ lỗi:
 - INSPECT khi điểm ML từ ngưỡng alert trở lên, **hoặc luật lõi HDF, PWF, OSF kích hoạt**.
 - WATCH khi điểm ML từ ngưỡng watch trở lên, hoặc dao trong cửa sổ mòn 200 đến 240 phút và điểm ML từ 0,20 trở lên. Mức cổng này chọn trên validation.
 - Cửa sổ mòn dao chỉ đẩy lên WATCH, vì đưa vào INSPECT làm Precision rơi dưới mục tiêu.
@@ -138,7 +138,7 @@ Luật dùng chính các cảm biến mà mô hình dùng, nên khi cảm biến
 ## 8. Triển khai
 
 - Dịch vụ FastAPI trong container `ml`, endpoint `/predict` chỉ trả điểm, `/decide` trả mức cảnh báo hybrid, `/predict_batch`, `/validate`, `/health`.
-- Phiên bản chọn bằng biến `MODEL_VERSION`; phiên bản không hợp lệ thì dịch vụ không khởi động.
+- Phiên bản chọn bằng biến `MODEL_VERSION`; phiên bản không hợp lệ, lệch niêm phong hoặc khác phiên bản scikit-learn thì dịch vụ không khởi động.
 - Server ngắt chờ sau 1.500 ms và chuyển sang Rule Engine khi ML lỗi, chậm hoặc lệch phiên bản với policy.
 - Latency, thông lượng, tài nguyên và quy trình rollback: xem `docs/trien-khai-ml.md` trong repo MaintAI.
 
@@ -148,4 +148,5 @@ Luật dùng chính các cảm biến mà mô hình dùng, nên khi cảm biến
 |---|---|
 | Protocol chia | {"type": "random_stratified", "seed": 42, "train": 0.6, "val": 0.2, "test": 0.2} |
 | Môi trường đánh giá | Python 3.13.3, scikit-learn 1.6.1, numpy 2.2.6, pandas 2.3.3 |
-| Mỗi dự đoán | Bảng `predictions` của Server lưu `model_version`, `policy_version` và điểm; bản ghi gốc ở `sensor_readings`, nối qua `reading_id` |
+| Gói mô hình | `MANIFEST.json` niêm phong mã băm từng file, dữ liệu train, commit và môi trường; dịch vụ ML kiểm trước khi nạp, `/health` trả `manifest_sha256` |
+| Mỗi dự đoán | Bảng `predictions` của Server lưu `model_version`, `policy_version`, `decision_version`, `alert_source` và điểm; bản ghi gốc ở `sensor_readings`, nối qua `reading_id` |

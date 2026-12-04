@@ -79,6 +79,11 @@ public class SensorSimulator {
             log.error("Không đọc được {}: {}", dataPath, e.getMessage());
             return;
         }
+        if (data.datasetId() == null) {
+            log.warn("Phát lại {} từ {}: file chưa đăng ký trong datasets.json", data.describe(), dataPath);
+        } else {
+            log.info("Phát lại dataset {} từ {}", data.describe(), dataPath);
+        }
         Set<String> only = Arrays.stream(cfg.machines().split(",")).map(String::trim).filter(s -> !s.isEmpty())
                 .collect(Collectors.toSet());
         while (running) {

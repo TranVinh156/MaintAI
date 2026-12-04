@@ -11,6 +11,11 @@ COPY serve.py .
 # Phiên bản mô hình phục vụ; để trống thì dùng models/registry.json hoặc models/ (src/registry.py)
 ENV MODEL_VERSION=""
 RUN useradd --uid 10001 --no-create-home maintai
+# Commit đã build image (docker compose build truyền GIT_SHA); /health trả lại giá trị này. Đặt cuối để đổi commit
+# không làm mất cache của bước cài thư viện.
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.revision=$GIT_SHA
+ENV GIT_SHA=$GIT_SHA
 USER maintai
 EXPOSE 8001
 CMD ["uvicorn", "serve:app", "--host", "0.0.0.0", "--port", "8001"]

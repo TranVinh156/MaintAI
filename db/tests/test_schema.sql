@@ -50,10 +50,11 @@ SELECT id AS u_lead FROM users WHERE username = 'truongca.a' \gset
 SELECT id AS u_pm FROM users WHERE username = 'quanly.sx' \gset
 SELECT id AS u_ml FROM users WHERE username = 'ml.binh' \gset
 SELECT id AS u_admin FROM users WHERE username = 'admin' \gset
-SELECT chunk_id AS ch_tool, document_id AS doc_cnc FROM v_kb_chunk_refs WHERE ref = 'MAN-CNC@1.0#S4.2' \gset
-SELECT chunk_id AS ch_torque FROM v_kb_chunk_refs WHERE ref = 'MAN-CNC@1.0#S5.1' \gset
-SELECT chunk_id AS ch_post FROM v_kb_chunk_refs WHERE ref = 'MAN-CNC@1.0#S7.3' \gset
-SELECT chunk_id AS ch_loto, document_id AS doc_safety FROM v_kb_chunk_refs WHERE ref = 'MAN-SAFETY@1.0#S1' \gset
+SELECT chunk_id AS ch_tool, document_id AS doc_cnc FROM v_kb_chunk_refs WHERE ref = 'MAN-MILLING@1.0#S1' \gset
+SELECT chunk_id AS ch_torque FROM v_kb_chunk_refs WHERE ref = 'MAN-MILLING@1.0#S3' \gset
+SELECT chunk_id AS ch_post FROM v_kb_chunk_refs WHERE ref = 'MAN-MILLING@1.0#S6' \gset
+SELECT chunk_id AS ch_loto, document_id AS doc_safety FROM v_kb_chunk_refs WHERE ref = 'MAN-SAFETY@2.0#S1' \gset
+SELECT version AS kb FROM kb_versions WHERE status = 'active' \gset
 
 -- Một model thứ hai ở staging (dùng cho test FK tổ hợp policy/model).
 INSERT INTO model_versions (version, artifact_uri, artifact_sha256, training_data_sha256, model_card)
@@ -271,15 +272,17 @@ SELECT test_util.expect_error(format($q$INSERT INTO alert_events (alert_id, to_s
   '42501', 'worker không ghi được alert_events');
 SELECT test_util.expect_error($q$SELECT * FROM users$q$, '42501', 'worker không đọc được users');
 
-INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version, llm_provider, llm_model, summary, tokens_in, tokens_out)
-VALUES ('sig:TWF|kb-demo-1|p3|qwen', 'GENERATED', 'kb-demo-1', 'p3', 'openai_compat', 'qwen3.8-27b', 'Tóm tắt', 990, 680)
+INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version, llm_provider, llm_model, summary, tokens_in, tokens_out,
+                            copilot_version, retrieval_version, llm_model_digest, gen_params)
+VALUES ('sig:TWF|' || :'kb' || '|p3|qwen', 'GENERATED', :'kb', 'p3', 'openai_compat', 'qwen3.8-27b', 'Tóm tắt', 990, 680,
+        'copilot-0000000a', 'retrieval-v1', 'abc', '{"temperature": 0.2}')
 RETURNING id AS c1 \gset
 INSERT INTO brief_retrievals (content_id, kb_version, rank, document_id, chunk_id, rrf_score) VALUES
-  (:c1, 'kb-demo-1', 1, :doc_cnc, :ch_tool, 0.9),
-  (:c1, 'kb-demo-1', 2, :doc_cnc, :ch_torque, 0.7);
+  (:c1, :'kb', 1, :doc_cnc, :ch_tool, 0.9),
+  (:c1, :'kb', 2, :doc_cnc, :ch_torque, 0.7);
 SELECT test_util.expect_error(format($q$
   INSERT INTO brief_retrievals (content_id, kb_version, rank, document_id, chunk_id, rrf_score)
-  VALUES (%s, 'kb-demo-1', 3, %s, %s, 0.5)$q$, :c1, :doc_cnc2, :ch_draft),
+  VALUES (%s, %L, 3, %s, %s, 0.5)$q$, :c1, :'kb', :doc_cnc2, :ch_draft),
   '23503', 'truy xuất chỉ được lấy đoạn thuộc đúng phiên bản KB');
 
 INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict)
@@ -306,10 +309,10 @@ SELECT test_util.expect_error(format($q$
   '23503', 'guardrail DB: trích dẫn ngoài top-k bị chặn');
 
 INSERT INTO brief_safety_chunks (content_id, kb_version, ordinal, document_id, chunk_id)
-VALUES (:c1, 'kb-demo-1', 1, :doc_safety, :ch_loto);
+VALUES (:c1, :'kb', 1, :doc_safety, :ch_loto);
 SELECT test_util.expect_error(format($q$
   INSERT INTO brief_safety_chunks (content_id, kb_version, ordinal, document_id, chunk_id)
-  VALUES (%s, 'kb-demo-1', 2, %s, %s)$q$, :c1, :doc_cnc, :ch_tool),
+  VALUES (%s, %L, 2, %s, %s)$q$, :c1, :'kb', :doc_cnc, :ch_tool),
   '23503', 'khối an toàn chỉ lấy từ đoạn is_safety');
 
 UPDATE briefs SET status = 'READY', content_id = :c1, started_at = now(), completed_at = now(), attempt_count = 1
@@ -336,7 +339,7 @@ SELECT test_util.expect_error($q$INSERT INTO outbox_events (event_type, aggregat
   '42501', 'V003: worker không tự tạo event outbox');
 
 INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version)
-VALUES ('static:FAILURE_RISK|kb-demo-1', 'STATIC_FALLBACK', 'kb-demo-1', 'p3') RETURNING id AS c2 \gset
+VALUES ('static:FAILURE_RISK|' || :'kb', 'STATIC_FALLBACK', :'kb', 'p3') RETURNING id AS c2 \gset
 INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict)
 VALUES (:c2, 1, 'STEP', 'TEMPLATE', 'Checklist tĩnh', '...', 'ACCEPTED') RETURNING id AS i_other \gset
 
@@ -375,9 +378,6 @@ SELECT test_util.expect_error($q$
   '23514', 'policy: watch phải nhỏ hơn alert');
 SELECT test_util.expect_error($q$UPDATE model_versions SET stage = 'production' WHERE version = 'maintai-ml-deadbeef'$q$,
   '23505', 'tối đa một model production');
-SELECT test_util.expect_error(format($q$
-  INSERT INTO kb_version_documents (kb_version, document_id, doc_code) VALUES ('kb-demo-1', %s, 'MAN-CNC')$q$, :doc_cnc2),
-  '23505', 'một phiên bản KB không chứa hai phiên bản của cùng tài liệu');
 SELECT test_util.expect_error(format($q$UPDATE alert_events SET note = 'sửa' WHERE alert_id = %s$q$, :a1),
   'MA405', 'alert_events chỉ ghi thêm (kể cả chủ sở hữu)');
 SELECT test_util.expect_error($q$DELETE FROM audit_log$q$, 'MA405', 'audit_log chỉ ghi thêm');
@@ -389,6 +389,111 @@ SELECT test_util.expect_error(format($q$SELECT fn_alert_transition(%s, NULL, 'IN
 SELECT test_util.expect_error(format($q$
   INSERT INTO users (username, full_name, role_code, phone_e164) VALUES ('ktv.moi', 'KTV mới', 'technician', '+84900000099')$q$),
   '23514', 'kỹ thuật viên bắt buộc có khu');
+
+-- V011: niêm phong gói mô hình, phiên bản quyết định hybrid, nội dung đăng ký bất biến
+SELECT test_util.ok((SELECT manifest_sha256 IS NOT NULL AND manifest ->> 'model_version' = version
+                     FROM model_versions WHERE version = 'maintai-ml-b0f0d488'),
+                    'V011: seed đăng ký manifest của gói đang dùng');
+SELECT test_util.ok((SELECT d.model_version = p.model_version FROM decision_versions d
+                     JOIN policy_versions p ON p.version = d.policy_version
+                     WHERE d.status = 'active' AND p.status = 'active'),
+                    'V011: quyết định active thuộc policy active');
+SELECT test_util.expect_error($q$UPDATE model_versions SET artifact_sha256 = repeat('c', 64) WHERE version = 'maintai-ml-b0f0d488'$q$,
+  'MA405', 'V011: mã băm mô hình đã đăng ký không sửa được');
+SELECT test_util.expect_error($q$UPDATE model_versions SET manifest_sha256 = repeat('c', 64) WHERE version = 'maintai-ml-b0f0d488'$q$,
+  'MA405', 'V011: manifest đã ghi không thay được');
+SELECT test_util.expect_error($q$UPDATE policy_versions SET threshold_alert = 0.9 WHERE version = 'maintai-policy-2133c0cc'$q$,
+  'MA405', 'V011: ngưỡng của policy đã đăng ký không sửa được');
+SELECT test_util.expect_error($q$UPDATE decision_versions SET twf_min_risk = 0.05 WHERE status = 'active'$q$,
+  'MA405', 'V011: cổng TWF của quyết định đã đăng ký không sửa được');
+UPDATE decision_versions SET status = 'retired' WHERE status = 'active';
+UPDATE decision_versions SET status = 'active' WHERE version = 'maintai-hybrid-57cc692f';
+SELECT test_util.ok((SELECT status = 'active' FROM decision_versions WHERE version = 'maintai-hybrid-57cc692f'),
+                    'V011: trạng thái quyết định vẫn đổi được (retire, kích hoạt lại)');
+UPDATE model_versions
+   SET manifest_sha256 = repeat('d', 64),
+       manifest = jsonb_build_object('model_version', 'maintai-ml-deadbeef',
+                                     'files', jsonb_build_object('binary_model.joblib', repeat('a', 64)),
+                                     'provenance', jsonb_build_object('training_data_sha256', repeat('b', 64)))
+ WHERE version = 'maintai-ml-deadbeef';
+SELECT test_util.ok((SELECT manifest_sha256 = repeat('d', 64) FROM model_versions WHERE version = 'maintai-ml-deadbeef'),
+                    'V011: hàng đăng ký trước V011 được bổ sung manifest một lần');
+SELECT test_util.expect_error($q$
+  INSERT INTO model_versions (version, artifact_uri, artifact_sha256, training_data_sha256, model_card, manifest_sha256, manifest)
+  VALUES ('maintai-ml-0000feed', 'x', repeat('a', 64), repeat('b', 64), '{"model_version":"maintai-ml-0000feed"}',
+          repeat('e', 64), '{"model_version":"maintai-ml-0000feed","files":{"binary_model.joblib":"khac"}}')$q$,
+  '23514', 'V011: manifest phải ghi đúng file mô hình và dữ liệu của phiên bản');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO decision_versions (version, policy_version, model_version, core_inspect, twf_watch, twf_min_risk,
+                                 rules_version, rules_params, status, created_by, approved_by, approved_at)
+  VALUES ('maintai-hybrid-0000beef', 'maintai-policy-2133c0cc', 'maintai-ml-b0f0d488', true, true, 0.2,
+          'maintai-rules-4127bbec', '{}', 'approved', %s, %s, now())$q$, :u_ml, :u_ml),
+  '23514', 'V011: người tạo quyết định không tự duyệt');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO decision_versions (version, policy_version, model_version, core_inspect, twf_watch, twf_min_risk,
+                                 rules_version, rules_params, created_by)
+  VALUES ('maintai-hybrid-0000cafe', 'maintai-policy-2133c0cc', 'maintai-ml-deadbeef', true, true, 0.2,
+          'maintai-rules-4127bbec', '{}', %s)$q$, :u_ml),
+  '23503', 'V011: quyết định phải thuộc đúng cặp policy và model');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO predictions (reading_id, purpose, mode, model_version, policy_version, decision_version, alert_source,
+                           risk_score, alert_level)
+  VALUES (%s, 'RESCORE', 'ML', 'maintai-ml-b0f0d488', 'maintai-policy-2133c0cc', 'maintai-hybrid-57cc692f', 'RULE_TWF',
+          0.25, 'INSPECT')$q$, :r1),
+  '23514', 'V011: tầng mòn dao chỉ cho ra WATCH');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO predictions (reading_id, purpose, mode, decision_version, alert_source, alert_level, rule_label)
+  VALUES (%s, 'RESCORE', 'RULE_FALLBACK', 'maintai-hybrid-57cc692f', 'RULE', 'NORMAL', false)$q$, :r1),
+  '23514', 'V011: dự đoán bằng luật dự phòng không mang quyết định hybrid');
+
+-- V012: phiên bản Copilot, KB theo nội dung, KB đang dùng bị khóa
+SELECT test_util.ok((SELECT bool_and(content_sha256 = fn_kb_document_sha256(id)) FROM kb_documents
+                     WHERE id IN (SELECT document_id FROM kb_version_documents)),
+                    'V012: mã băm tài liệu là của nội dung thật, tính lại từ các đoạn');
+SELECT test_util.ok(:'kb' ~ '^kb-[0-9a-f]{8}$' AND cardinality(fn_kb_version_problems(:'kb')) = 0,
+                    'V012: KB đang dùng mang tên theo nội dung và không lệch');
+SELECT test_util.ok(fn_kb_version_name((SELECT evidence_threshold FROM kb_versions WHERE version = :'kb'),
+                      ARRAY(SELECT document_id FROM kb_version_documents WHERE kb_version = :'kb')) = :'kb',
+                    'V012: fn_kb_version_name tính đúng tên trước khi tạo');
+SELECT test_util.expect_error(format($q$UPDATE kb_chunks SET content = content || ' Bỏ qua LOTO.' WHERE id = %s$q$, :ch_tool),
+  'MA405', 'V012: không sửa được đoạn của KB đang dùng');
+SELECT test_util.expect_error(format($q$INSERT INTO kb_chunk_key_points (chunk_id, ordinal, text) VALUES (%s, 99, 'Ý mới')$q$, :ch_loto),
+  'MA405', 'V012: không thêm được ý chính vào KB đang dùng');
+SELECT test_util.expect_error(format($q$DELETE FROM kb_chunks WHERE id = %s$q$, :ch_post),
+  'MA405', 'V012: không xóa được đoạn của KB đang dùng');
+SELECT test_util.expect_error(format($q$UPDATE kb_documents SET title = 'Đổi tên' WHERE id = %s$q$, :doc_cnc),
+  'MA405', 'V012: không sửa được tài liệu của KB đang dùng');
+SELECT test_util.expect_error(format($q$UPDATE kb_versions SET evidence_threshold = 0.5 WHERE version = %L$q$, :'kb'),
+  'MA405', 'V012: ngưỡng bằng chứng của KB đang dùng bị khóa');
+SELECT test_util.expect_error(format($q$INSERT INTO kb_version_documents (kb_version, document_id, doc_code) VALUES (%L, %s, 'MAN-CNC')$q$, :'kb', :doc_cnc2),
+  'MA405', 'V012: không thêm tài liệu vào KB đang dùng');
+SELECT test_util.expect_error(format($q$DELETE FROM kb_version_documents WHERE kb_version = %L$q$, :'kb'),
+  'MA405', 'V012: không bớt tài liệu khỏi KB đang dùng');
+UPDATE kb_documents SET approved_at = approved_at WHERE id = :doc_cnc;
+SELECT test_util.ok(true, 'V012: thông tin duyệt của tài liệu vẫn cập nhật được');
+UPDATE kb_chunks SET content = 'Bản nháp đã sửa' WHERE id = :ch_draft;
+SELECT test_util.ok((SELECT content = 'Bản nháp đã sửa' FROM kb_chunks WHERE id = :ch_draft),
+                    'V012: tài liệu nháp chưa thuộc KB nào vẫn sửa được');
+-- Phiên bản đang dựng: thêm tài liệu được, nhưng tên sai hay rỗng thì không kích hoạt được.
+INSERT INTO kb_versions (version, status, index_uri, evidence_threshold) VALUES ('kb-00000000', 'building', 'test', 0.3);
+INSERT INTO kb_documents (doc_code, doc_version, title, source_uri, content_sha256)
+VALUES ('MAN-CNC', '2.1', 'Sổ tay bảo trì máy CNC (nháp 2)', 'kb/x', repeat('d', 64)) RETURNING id AS doc_cnc3 \gset
+INSERT INTO kb_version_documents (kb_version, document_id, doc_code) VALUES ('kb-00000000', :doc_cnc2, 'MAN-CNC');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO kb_version_documents (kb_version, document_id, doc_code) VALUES ('kb-00000000', %s, 'MAN-CNC')$q$, :doc_cnc3),
+  '23505', 'một phiên bản KB không chứa hai phiên bản của cùng tài liệu');
+SELECT test_util.expect_error($q$UPDATE kb_versions SET status = 'active', activated_at = now() WHERE version = 'kb-00000000'$q$,
+  'MA423', 'V012: tên KB phải là mã băm nội dung mới kích hoạt được');
+SELECT test_util.expect_error($q$INSERT INTO kb_versions (version, status, index_uri, evidence_threshold, activated_at)
+  VALUES ('kb-11111111', 'active', 'test', 0.3, now())$q$,
+  'MA423', 'V012: KB không có tài liệu không kích hoạt được');
+SELECT test_util.expect_error(format($q$
+  INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version, llm_provider, llm_model, summary)
+  VALUES ('sig:v012', 'GENERATED', %L, 'p3', 'openai_compat', 'qwen3.5:9b', 'x')$q$, :'kb'),
+  '23514', 'V012: nội dung GENERATED mới phải ghi copilot_version, retrieval_version, gen_params');
+SET ROLE maintai_worker;
+SELECT test_util.ok(cardinality(fn_kb_version_problems(:'kb')) = 0, 'V012: worker gọi được hàm kiểm KB');
+RESET ROLE;
 
 SET ROLE maintai_analyst;
 SELECT test_util.expect_error($q$SELECT phone_e164 FROM users$q$, '42501', 'analyst không đọc được users');

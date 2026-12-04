@@ -64,6 +64,10 @@ public class MonitoringController {
                        (SELECT label, count(*) n FROM v_feedback_labels GROUP BY label) x) AS feedback_labels,
                   (SELECT version FROM model_versions WHERE stage = 'production') AS model_version,
                   (SELECT version FROM policy_versions WHERE status = 'active') AS policy_version,
+                  (SELECT d.version FROM decision_versions d JOIN policy_versions p ON p.version = d.policy_version
+                       WHERE d.status = 'active' AND p.status = 'active') AS decision_version,
+                  (SELECT coalesce(jsonb_object_agg(coalesce(alert_source, 'none'), n), '{}') FROM (SELECT alert_source, count(*) n
+                       FROM predictions WHERE created_at > now() - interval '24 hours' GROUP BY alert_source) x) AS sources_24h,
                   (SELECT version FROM kb_versions WHERE status = 'active') AS kb_version""");
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("readings24h", d.get("readings_24h"));
@@ -75,6 +79,8 @@ public class MonitoringController {
         Map<String, Object> model = new LinkedHashMap<>();
         model.put("modelVersion", d.get("model_version"));
         model.put("policyVersion", d.get("policy_version"));
+        model.put("decisionVersion", d.get("decision_version"));
+        model.put("alertSources24h", d.get("sources_24h"));
         model.put("predictionModes24h", d.get("modes_24h"));
         model.put("alertLevels24h", d.get("levels_24h"));
         model.put("mlLatencyP95Ms", d.get("ml_p95_ms"));

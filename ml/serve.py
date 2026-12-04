@@ -7,11 +7,14 @@ risk_score giảm đi. Đây là xấp xỉ, không phải SHAP: không cần th
 viên biết đại lượng nào đẩy rủi ro lên, và chỉ tính khi được yêu cầu.
 
 Phiên bản mô hình chọn khi khởi động theo src/registry.py: biến MODEL_VERSION, rồi models/registry.json,
-rồi các file đặt thẳng trong models/. Phiên bản không hợp lệ thì dịch vụ dừng ngay khi khởi động.
+rồi các file đặt thẳng trong models/. Phiên bản không hợp lệ, hoặc file lệch niêm phong MANIFEST.json
+(src/manifest.py), thì dịch vụ dừng ngay khi khởi động. /health trả manifest_sha256 là định danh của cả gói
+và code_revision là commit đã build image (biến GIT_SHA, xem Dockerfile).
 
 Chạy:  uvicorn serve:app --port 8001   (trong thư mục ml/)
        MODEL_VERSION=maintai-ml-b0f0d488 uvicorn serve:app --port 8001
 """
+import os
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
@@ -19,10 +22,10 @@ import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from src import config, hybrid
-from src.data import engineer_features, load_raw, make_splits, validate_record
+from src import config, hybrid, manifest
+from src.data import contract_version, engineer_features, load_raw, make_splits, validate_record
 from src.policy import load_policy
-from src.predict import _load, active_model_source, decide_hybrid, predict, predict_many
+from src.predict import _load, active_model_source, active_models_dir, decide_hybrid, predict, predict_many
 
 SENSOR_FEATURES = [
     "Air temperature [K]", "Process temperature [K]", "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]",
@@ -84,6 +87,9 @@ def health():
     card, _b, modes = _load(None)
     policy, cfg = _decision_config()
     return {"status": "ok", "model_version": card["model_version"], "model_source": active_model_source(),
+            "manifest_sha256": manifest.manifest_sha256(active_models_dir()),
+            "code_revision": os.environ.get("GIT_SHA") or "unknown",
+            "contract_version": contract_version(),
             "policy_version": policy["policy_version"], "hybrid_version": cfg.get("hybrid_version"),
             "algorithm": card["selected_model"], "failure_type_models": sorted(modes),
             "sklearn_version": card["sklearn_version"]}

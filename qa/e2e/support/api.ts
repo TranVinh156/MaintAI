@@ -155,27 +155,33 @@ export class MaintaiApi {
 
   // ---- dọn dẹp: đưa cảnh báo về trạng thái đóng qua đúng luồng API ----
   /**
-   * Giao Khu A (nếu chưa có việc) → KTV dọn dẹp tiếp nhận → cảnh báo sai.
-   * Việc đang giao đích danh hoặc do người khác xử lý thì giao lại cho cả Khu A trước.
-   * Không ném lỗi: dọn dẹp thất bại không được che kết quả của test.
+   * Giao khu của KTV dọn dẹp (nếu chưa có việc) → KTV đó tiếp nhận → cảnh báo sai.
+   * Việc đang giao đích danh hoặc do người khác xử lý thì giao lại cho cả khu đó trước.
+   * KTV dọn dẹp phải có mọi chứng chỉ an toàn mà checklist đòi (D2), nếu không server từ chối tiếp nhận (QA-E2E-02).
+   * Không ném lỗi: dọn dẹp thất bại không được che kết quả của test, nhưng phải in ra.
    */
   async closeAlert(alertId: string) {
+    const cleaner = TECH.khanh;
+    const areaCode = cleaner.area.replace('Khu ', '');
+    const step = async (what: string, res: APIResponse) => {
+      if (!res.ok()) throw new Error(`${what}: HTTP ${res.status()} ${await res.text().catch(() => '')}`);
+    };
     try {
       const sup = await this.supervisorToken();
       const alert = await this.alert(sup, alertId);
       if (!alert || CLOSED_ALERT.includes(alert.status)) return;
-      const tech = await this.technicianToken(TECH.duc.phone);
+      const tech = await this.technicianToken(cleaner.phone);
       const techId = (await this.me(tech)).id;
       let wo = (await this.workOrders(sup)).find(w => w.alertId === alertId && OPEN_WORK_ORDER.includes(w.status));
       if (!wo) {
-        wo = await this.assign(sup, alertId, 'Khu A');
-      } else if (wo.area !== 'Khu A' || (wo.assigneeId !== null && wo.assigneeId !== techId)) {
+        wo = await this.assign(sup, alertId, cleaner.area);
+      } else if (wo.area !== cleaner.area || (wo.assigneeId !== null && wo.assigneeId !== techId)) {
         wo = await json<ApiWorkOrder>(await this.post(`/api/work-orders/${wo.id}/reassign`, {
-          headers: this.auth(sup), data: { areaCode: 'A', assigneeId: null, note: CLEANUP_REASON },
+          headers: this.auth(sup), data: { areaCode, assigneeId: null, note: CLEANUP_REASON },
         }), 'reassign');
       }
-      if (wo.status === 'Chờ tiếp nhận') await this.post(`/api/work-orders/${wo.id}/acknowledge`, { headers: this.auth(tech) });
-      await this.post(`/api/work-orders/${wo.id}/false-alert`, { headers: this.auth(tech), data: { reason: CLEANUP_REASON } });
+      if (wo.status === 'Chờ tiếp nhận') await step('tiếp nhận', await this.post(`/api/work-orders/${wo.id}/acknowledge`, { headers: this.auth(tech) }));
+      await step('cảnh báo sai', await this.post(`/api/work-orders/${wo.id}/false-alert`, { headers: this.auth(tech), data: { reason: CLEANUP_REASON } }));
     } catch (e) {
       console.warn(`[e2e] không dọn được cảnh báo ${alertId}:`, e instanceof Error ? e.message : e);
     }

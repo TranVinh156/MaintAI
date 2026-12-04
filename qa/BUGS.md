@@ -19,6 +19,7 @@ Chạy riêng các test bug: `cd qa && .venv/Scripts/python -m pytest -m bug -p 
 | QA-API-01 | Thấp | `POST /api/ingest` (gửi lại) | maintai-d8 | **Đã sửa**, QA xác nhận qua HTTP 2026-11-04 |
 | QA-BE-05 | Thấp | ánh xạ lỗi validate tham số (`@Validated`) | phiên setup kiểm thử | **Đã sửa** 2026-11-05, JUnit `OperationsControllerComponentTest` xác nhận |
 | QA-E2E-01 | **Cao** (CI nightly luôn đỏ) | dữ liệu E2E phụ thuộc giờ chạy | chưa giao | **Mở** 2026-11-06 |
+| QA-E2E-02 | Trung bình | dọn dữ liệu của E2E (`qa/e2e/support/api.ts`) | phiên đo độ trễ | **Đã sửa** 2026-12-02 |
 
 > **2026-11-04:** backend chuyển từ Python sang Java 21 + Spring Boot. Bốn bug QA-BE-* được mang sang bản Java và sẽ được kiểm lại qua HTTP (`qa/api`).
 > `qa/backend_unit` chỉ áp dụng cho bản Python và tự bỏ qua khi không còn `backend/app`. Unit test của bản Java nằm ở `backend/src/test` (JUnit, do đội backend viết).
@@ -34,6 +35,18 @@ Chạy riêng các test bug: `cd qa && .venv/Scripts/python -m pytest -m bug -p 
 - **Ảnh hưởng:** kết quả E2E phụ thuộc đồng hồ: job nightly đỏ mỗi đêm, và chạy tay buổi tối/Chủ nhật cũng đỏ, che mất hồi quy thật.
 - **Hướng sửa (đề xuất):** stack E2E nạp thêm lịch ca phủ 24/7 cho mọi khu (seed riêng qua `qa/e2e/docker-compose.e2e.yml`), hoặc đổi cron sang giờ trong ca
   (vd. `0 3 * * 1-6` = 10:00 giờ VN). Cách đầu tất định hơn.
+
+### QA-E2E-02: E2E không đóng được cảnh báo đã tạo, và không báo gì
+- **Tái hiện:** chạy `qa/e2e/perf/run.sh` (100 cảnh báo) trên stack E2E: sau 46 mẫu thì hết máy trống; 46 cảnh báo còn ở
+  `ACKNOWLEDGED` với lệnh công việc `PENDING_ACCEPT` ở Khu A. Gọi tay `POST /api/work-orders/{id}/acknowledge` bằng token của
+  ktv.duc trả 422 "chưa có hoặc đã hết hạn chứng chỉ: Khoá thẻ cô lập năng lượng (LOTO)".
+- **Nguyên nhân:** `MaintaiApi.closeAlert` dọn bằng ktv.duc, nhưng `db/seed/mock_data.sql` cố ý cho LOTO của ktv.duc hết hạn
+  (`current_date - 10`) để demo chặn cứng D2, và mọi mẫu checklist đều đòi LOTO. Helper không kiểm mã trả về của
+  `acknowledge` và `false-alert`, nên mọi lần dọn đều thất bại mà không có cảnh báo nào.
+- **Ảnh hưởng:** mỗi test E2E để lại một cảnh báo mở; chạy lại vài lần trên cùng stack (`E2E_KEEP`/`E2E_REUSE`) thì hết máy
+  trống và test đỏ với "không còn máy trống", dễ bị đổ cho simulator.
+- **Sửa:** dọn bằng ktv.khanh (Khu D, có LOTO và an toàn điện; không spec UI nào đăng nhập bằng số này), giao/giao lại việc
+  cho Khu D, và in lỗi khi tiếp nhận hoặc đánh dấu cảnh báo sai bị từ chối.
 
 ### QA-BE-05: Tham số query vượt ràng buộc trả 500 thay vì 422
 - **Tái hiện:** `backend/src/test/java/com/maintai/ops/OperationsControllerComponentTest.java::limitOutOfRangeIs422` (`GET /api/alerts?limit=0`)

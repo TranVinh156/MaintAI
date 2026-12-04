@@ -11,10 +11,9 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Guard — kiểm soát đầu ra LLM (bước 14) và lưu checklist đạt kiểm tra vào DB (bước 15).
+ * Guard — kiểm soát đầu ra LLM (bước 14). Lưu checklist đạt kiểm tra vào DB (bước 15) ở {@link BriefStore}.
  *
  * <p>Theo phần "Lý giải" của thiết kế: LLM là thành phần duy nhất có thể sai mà không kiểm chứng được, nên:
  * <ul>
@@ -28,6 +27,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * DB là lớp chặn cuối: FK tổ hợp không cho trích dẫn ngoài top-k hay khối an toàn lấy từ đoạn thường.
  */
 public final class Guard {
+    /**
+     * Phiên bản luật kiểm tra, một phần của {@link CopilotVersion}: nội dung đã qua Guard cũ không được phục vụ lại từ
+     * cache sau khi luật đổi. CopilotVersionTest ghim mã băm của file này theo tên phiên bản, nên sửa file mà không
+     * đổi tên thì CI đỏ.
+     */
+    public static final String VERSION = "guard-v2";
+
     static final int MAX_STEPS = 8;
     static final int MAX_LEN = 600;
     private static final Pattern NUM = Pattern.compile("\\d+(?:[.,]\\d+)?");
@@ -46,6 +52,11 @@ public final class Guard {
      * (llm-eval-raw.json) + 1.800 bước bịa dựng từ chính các đoạn đó. Loại oan 0/218; lọt thao tác ngoài nguồn 0 %;
      * lọt "bước đúng + thao tác bịa" 14.7 % — khi đoạn đã có sẵn động từ (vd. "thay") và chỉ tân ngữ là bịa, từ vựng
      * không phân biệt được. K = 2 an toàn hơn nhưng ở một lượt eval LLM diễn đạt lại nhiều, Guard chỉ nhận ~75 % bước.
+     * guard-v2 (2/12/2026): KB chuyển sang sổ tay nguồn thật (kb/SOURCES.md). Sổ tay mẫu cũ viết "Kiểm tra …" ở mọi
+     * đoạn nên "kiểm tra" luôn có trong đoạn; văn bản thật thì không, và LlmEvalTest trên KB thật chỉ nhận 15/40 bước,
+     * phần lớn vì "kiểm", "tra", "tình trạng", "hiện tượng", "đồng thời", "đảm bảo" bị tính là từ lạ. Thêm các từ
+     * thủ tục, hư từ đó (cùng "theo dõi", vì bỏ từ thủ tục khỏi phép đếm làm bước ngắn dễ rơi dưới MIN_SUPPORT) vào
+     * GENERIC, STOPWORDS; không đổi ACTIONS, MIN_SUPPORT, MAX_UNSUPPORTED_TERMS.
      */
     static final double MIN_SUPPORT = 0.6;
     static final int MAX_UNSUPPORTED_TERMS = 3;
@@ -64,11 +75,11 @@ public final class Guard {
             "và", "các", "của", "có", "cho", "khi", "nếu", "thì", "là", "được", "để", "với", "theo", "trong", "trên",
             "dưới", "tại", "từ", "đến", "này", "đó", "những", "một", "hoặc", "cần", "nên", "phải", "đã", "đang", "sẽ",
             "bị", "ra", "vào", "lại", "cũng", "như", "sau", "trước", "cùng", "mỗi", "rồi", "hay", "vẫn", "đều", "nào",
-            "bằng", "do", "vì", "rằng");
+            "bằng", "do", "vì", "rằng", "không", "việc");
     /** Động từ thủ tục chung, không mang nội dung kỹ thuật. KHÔNG được thêm động từ hành động (thay, tháo, siết…). */
     private static final Set<String> GENERIC = Set.of(
             "đánh", "giá", "xem", "xét", "thực", "hiện", "tiến", "hành", "dựa", "quan", "sát", "xác", "chú", "cẩn",
-            "thận", "đảm", "phân", "quyết", "định");
+            "thận", "đảm", "bảo", "phân", "quyết", "định", "kiểm", "tra", "dõi", "tình", "trạng", "tượng", "đồng", "thời");
     static final String[] DEFAULT_UNCERTAINTY = {"Nguyên nhân chưa được xác nhận",
             "Hệ thống chỉ ước lượng nguy cơ từ dữ liệu cảm biến; kết luận cuối cùng dựa trên kiểm tra thực tế."};
 
@@ -271,71 +282,5 @@ public final class Guard {
             }
         }
         return item;
-    }
-
-    // ------------------------------------------------------------------ lưu (vai trò maintai_worker)
-    public record Safety(long documentId, long chunkId) {}
-
-    public static long saveGenerated(JdbcTemplate jdbc, String cacheKey, String kbVersion, Llm.Output out, Verdict v,
-                                     List<Retrieval.Hit> hits, List<Safety> safety, int generationMs) {
-        Long contentId = jdbc.queryForObject("""
-                INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version, llm_provider, llm_model, summary,
-                    tokens_in, tokens_out, generation_ms)
-                VALUES (?, 'GENERATED', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class,
-                cacheKey, kbVersion, Llm.PROMPT_VERSION, out.provider(), out.model(), v.summary(),
-                out.tokensIn(), out.tokensOut(), generationMs);
-        for (Retrieval.Hit h : hits) {
-            jdbc.update("""
-                    INSERT INTO brief_retrievals (content_id, kb_version, rank, document_id, chunk_id, bm25_score, vector_score, rrf_score)
-                    VALUES (?,?,?,?,?,?,NULL,?)""",
-                    contentId, kbVersion, h.rank(), h.chunk().documentId(), h.chunk().id(), h.bm25(), h.rrf());
-        }
-        saveItems(jdbc, contentId, v.items());
-        saveSafety(jdbc, contentId, kbVersion, safety);
-        return contentId;
-    }
-
-    public static long saveStatic(JdbcTemplate jdbc, String cacheKey, String kbVersion, String summary, List<String> checklist,
-                                  String reason, List<Safety> safety) {
-        List<Long> existing = jdbc.queryForList("SELECT id FROM brief_contents WHERE cache_key = ?", Long.class, cacheKey);
-        if (!existing.isEmpty()) {
-            return existing.get(0);
-        }
-        Long contentId = jdbc.queryForObject("""
-                INSERT INTO brief_contents (cache_key, kind, kb_version, prompt_version, summary)
-                VALUES (?, 'STATIC_FALLBACK', ?, ?, ?) RETURNING id""", Long.class, cacheKey, kbVersion, Llm.PROMPT_VERSION, summary);
-        List<Item> items = new ArrayList<>();
-        for (String label : checklist) {
-            items.add(new Item("STEP", TEMPLATE, label.replaceAll("\\.$", ""), label, List.of()));
-        }
-        items.add(new Item("UNCERTAINTY", SYSTEM, "Hướng dẫn chi tiết chưa sẵn sàng", reason, List.of()));
-        saveItems(jdbc, contentId, items);
-        saveSafety(jdbc, contentId, kbVersion, safety);
-        return contentId;
-    }
-
-    private static void saveItems(JdbcTemplate jdbc, long contentId, List<Item> items) {
-        int ordinal = 1;
-        for (Item it : items) {
-            Long itemId = jdbc.queryForObject("""
-                    INSERT INTO brief_items (content_id, ordinal, kind, origin, title, body, guardrail_verdict, guardrail_reason)
-                    VALUES (?,?,?,?,?,?,?,?) RETURNING id""", Long.class,
-                    contentId, ordinal++, it.kind, it.origin, it.title, it.body.isEmpty() ? it.title : it.body, it.verdict,
-                    it.reason);
-            if ("ACCEPTED".equals(it.verdict)) {
-                for (Long chunkId : it.chunkIds) {
-                    jdbc.update("INSERT INTO brief_item_citations (brief_item_id, content_id, chunk_id) VALUES (?,?,?)",
-                            itemId, contentId, chunkId);
-                }
-            }
-        }
-    }
-
-    private static void saveSafety(JdbcTemplate jdbc, long contentId, String kbVersion, List<Safety> safety) {
-        int ordinal = 1;
-        for (Safety s : safety) {
-            jdbc.update("INSERT INTO brief_safety_chunks (content_id, kb_version, ordinal, document_id, chunk_id) VALUES (?,?,?,?,?)",
-                    contentId, kbVersion, ordinal++, s.documentId(), s.chunkId());
-        }
     }
 }

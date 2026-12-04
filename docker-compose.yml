@@ -9,9 +9,13 @@
 # Mở:     http://localhost:8080   (trưởng ca: truongca.a / maintai123 — KTV: 0900000001 / OTP 123456)
 name: maintai
 
+# Tag image: IMAGE_TAG (mặc định dev). Build có truy vết, giữ image cũ để rollback (docs/trien-khai-ml.md mục 3):
+#   GIT_SHA=$(git rev-parse HEAD) IMAGE_TAG=$(git rev-parse --short HEAD) docker compose build
 x-backend: &backend
-  build: ./backend
-  image: maintai-backend:latest   # một image, bốn vai trò (SPRING_PROFILES_ACTIVE)
+  build:
+    context: ./backend
+    args: { GIT_SHA: "${GIT_SHA:-unknown}" }
+  image: maintai-backend:${IMAGE_TAG:-dev}   # một image, bốn vai trò (SPRING_PROFILES_ACTIVE)
   restart: unless-stopped
   volumes:
     - ./ml/data:/data:ro
@@ -63,7 +67,10 @@ services:
     restart: "no"
 
   ml:        # ML Component: bọc ml/src/predict.py (model scikit-learn)
-    build: ./ml
+    build:
+      context: ./ml
+      args: { GIT_SHA: "${GIT_SHA:-unknown}" }
+    image: maintai-ml:${IMAGE_TAG:-dev}
     restart: unless-stopped
     environment:
       # Rollback: MODEL_VERSION=<phiên bản cũ> docker compose up -d ml   (docs/trien-khai-ml.md)
